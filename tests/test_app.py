@@ -210,7 +210,7 @@ def test_static_traversal(client):
 
 # ---------------------------------------------------------------- new pages / APIs
 @pytest.mark.parametrize("path,text", [("/", b"Is this link"), ("/insights", b"How <span>accurate</span>"),
-                                       ("/learn", b"From name to address"), ("/dashboard", b"How it <span>performs</span>")])
+                                       ("/learn", b"From name to address"), ("/dashboard", b"How <span>well</span> does it work?")])
 def test_pages(client, path, text):
     r = client.get(path)
     assert r.status_code == 200 and text in r.data

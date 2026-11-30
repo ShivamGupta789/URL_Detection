@@ -645,3 +645,38 @@ table.data tr.strong td { color: var(--text); font-weight: 600; }
   .nav-links .full { display: none; }
   .nav-links .abbr { display: inline; }
 }
+
+/* dashboard: plain-language view */
+.grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.live-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px;
+  margin: 18px 0 0; color: var(--muted); font-size: 0.9rem; text-align: center; }
+.answer .v { font-size: 1.8rem; }
+.answer .d { font-size: 0.84rem; }
+.hundred { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.waffle { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; max-width: 420px; }
+.waffle i { aspect-ratio: 1; border-radius: 3px; }
+.waffle-key { list-style: none; padding: 0; margin: 12px 0 0; font-size: 0.9rem; color: var(--muted); }
+.waffle-key li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
+.waffle-key b { color: var(--text); min-width: 2ch; text-align: right; }
+.combo-row { display: grid; grid-template-columns: minmax(150px, 280px) 1fr 56px; gap: 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.combo-row:last-of-type { border-bottom: 0; }
+.combo-name b { display: block; font-size: 0.92rem; }
+.combo-name small { color: var(--muted); font-size: 0.78rem; }
+.combo-track { height: 12px; background: var(--surface-2); border-radius: 4px; overflow: hidden; }
+.combo-track i { display: block; height: 100%; background: var(--s1); border-radius: 0 4px 4px 0; }
+.combo-row.app .combo-track i { background: var(--brand); }
+.combo-row.app .combo-name b, .combo-row.app .combo-val { color: var(--brand); }
+.combo-val { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+details.tech > summary { cursor: pointer; list-style: none; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+details.tech > summary::-webkit-details-marker { display: none; }
+details.tech > summary span { font-weight: 700; font-size: 1.05rem; }
+details.tech > summary span::before { content: "▸ "; color: var(--muted); }
+details.tech[open] > summary span::before { content: "▾ "; }
+details.tech > summary small { color: var(--muted); }
+.tech-block { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 20px; }
+@media (max-width: 860px) { .grid-3 { grid-template-columns: 1fr; } }
+@media (max-width: 640px) {
+  .combo-row { grid-template-columns: 1fr 52px; }
+  .combo-track { grid-column: 1 / -1; grid-row: 2; }
+  .waffle { grid-template-columns: repeat(10, 1fr); }
+}

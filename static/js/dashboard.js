@@ -27,8 +27,89 @@ function uptime(s) {
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${s % 60}s`;
 }
 
+/* ======================================================== simple view */
+// Plain words for people who aren't data scientists. All numbers come from the evaluation
+// summary (the full app: models + allowlist) or from this server's live timings.
+let simpleSplit = "test";
+const PLAIN = {
+  logreg_char: ["Logistic Regression", "reads short letter patterns in the link"],
+  lightgbm: ["LightGBM", "checks 41 clues: length, brand names, risky endings, …"],
+  random_forest: ["Random Forest", "checks the same 41 clues"],
+  char_cnn: ["Character CNN", "a neural network that reads the link character by character"],
+  app: ["PhishGuard", "all three together, plus the list of popular sites"],
+};
+const appRow = (k) => EV.splits[k].models.find((m) => m.name === "app");
+const inTen = (r) => `${Math.round(r * 10)} in 10`;
+const inHundred = (r) => `${Math.round(r * 100)} in 100`;
+
+function renderAnswers() {
+  const a = appRow("test"), x = appRow("external");
+  const answer = (k, v, d, id) => el("div", { class: "card tile answer" }, el("div", { class: "k", text: k }),
+    el("div", { class: "v", text: v, id }), el("div", { class: "d", text: d }));
+  $("#answers").replaceChildren(
+    answer("Phishing links caught", `about ${inTen(a.metrics.recall)}`,
+      `On a completely different dataset: about ${inTen(x.metrics.recall)}.`),
+    answer("Safe links wrongly flagged", `about ${inHundred(a.metrics.fpr)}`,
+      `On a completely different dataset: about ${inHundred(x.metrics.fpr)}.`),
+    answer("Time to check a link", "–", "typical time on this server", "answer-speed"));
+  if (live) updateSpeed();
+}
+
+function waffle(title, parts) {
+  const cells = [];
+  parts.forEach((p) => { for (let i = 0; i < p.n; i++) cells.push(el("i", { style: { background: p.color } })); });
+  return el("div", { class: "hundred" },
+    el("h3", { class: "mini-title", text: title }),
+    el("div", { class: "waffle", role: "img", "aria-label": `${title}: ${parts.map((p) => `${p.n} ${p.label}`).join(", ")}` }, ...cells),
+    el("ul", { class: "waffle-key" }, ...parts.map((p) => el("li", {},
+      el("i", { class: "sw", style: { background: p.color } }), el("b", { text: String(p.n) }), ` ${p.label}`))));
+}
+
+function renderHundred() {
+  const m = appRow(simpleSplit).metrics, s = EV.splits[simpleSplit];
+  const caught = Math.round(m.recall * 100), flagged = Math.round(m.fpr * 100);
+  $("#hundred-sub").textContent = simpleSplit === "test"
+    ? `Based on ${num(s.rows)} test links from websites the models never saw while learning.`
+    : `Based on ${num(s.rows)} links collected by other people for a different project. This is harder: `
+      + "many look unlike anything the models learned from.";
+  $("#hundred").replaceChildren(
+    waffle("100 phishing links", [{ n: caught, label: "caught", color: "var(--good)" },
+      { n: 100 - caught, label: "missed (shown as safe)", color: "var(--crit)" }]),
+    waffle("100 safe links", [{ n: 100 - flagged, label: "correctly passed", color: "var(--good)" },
+      { n: flagged, label: "wrongly flagged as phishing", color: "var(--warn)" }]));
+}
+
+function renderCombo() {
+  const rows = EV.splits[simpleSplit].models.filter((m) => PLAIN[m.name]);
+  const singles = rows.filter((m) => m.kind === "model"), app = rows.find((m) => m.name === "app");
+  const best = singles.reduce((a, b) => (b.metrics.accuracy > a.metrics.accuracy ? b : a));
+  $("#combo-sub").textContent = app.metrics.accuracy > best.metrics.accuracy
+    ? `Each model looks at a link in its own way, so they make different mistakes. Together they're right `
+      + `${pct(app.metrics.accuracy, 1)} of the time, more than the best single model (${pct(best.metrics.accuracy, 1)}).`
+    : `Together they're right ${pct(app.metrics.accuracy, 1)} of the time; the best single model `
+      + `${pct(best.metrics.accuracy, 1)}.`;
+  $("#combo").replaceChildren(...rows.map((m) => {
+    const [name, what] = PLAIN[m.name], v = m.metrics.accuracy;
+    return el("div", { class: `combo-row${m.name === "app" ? " app" : ""}` },
+      el("div", { class: "combo-name" }, el("b", { text: name }), el("small", { text: what })),
+      el("div", { class: "combo-track" }, el("i", { style: { width: pct(v, 2) } })),
+      el("div", { class: "combo-val", text: pct(v, 1) }));
+  }));
+  $("#combo").append(el("p", { class: "note", text: "Share of links each one gets right." }));
+}
+
+function renderSimple() {
+  if (!EV) return;
+  renderAnswers(); renderHundred(); renderCombo();
+}
+
 /* =============================================================== live */
 let live = null;
+
+function updateSpeed() {
+  const main = live.stages.analyze_total || live.stages.prediction, node = $("#answer-speed");
+  if (node) node.textContent = main ? `${fmtMs(main.p50)} ms` : "–";
+}
 
 function tile(k, v, d) {
   return el("div", { class: "card tile" }, el("div", { class: "k", text: k }), el("div", { class: "v", text: v }),
@@ -37,6 +118,13 @@ function tile(k, v, d) {
 
 function renderLive(m) {
   live = m;
+  const working = m.model_status.filter((x) => x.voting && x.loaded).length;
+  const voters = m.model_status.filter((x) => x.voting).length;
+  const n = (m.requests["/api/analyze"] || 0) + (m.requests["/predict"] || 0);
+  const typical = (m.stages.analyze_total || m.stages.prediction)?.p50;
+  $("#live-summary").textContent = `This server has checked ${num(n)} link${n === 1 ? "" : "s"} since it started`
+    + (typical != null ? ` · a check takes about ${fmtMs(typical)} ms` : "") + ` · ${working} of ${voters} models working`;
+  updateSpeed();
   const analysed = (m.requests["/api/analyze"] || 0) + (m.requests["/predict"] || 0);
   const main = m.stages.analyze_total || m.stages.prediction;
   $("#live-tiles").replaceChildren(
@@ -45,7 +133,7 @@ function renderLive(m) {
       main ? `95% of requests within ${fmtMs(main.p95)} ms` : "no requests yet"),
     tile("DNS lookups", num(m.requests["/api/dns"] || 0), "not counting cached ones"),
     tile("Uptime", uptime(m.uptime_s), `timings use the last ${m.window} runs per stage`));
-  drawLatency();
+  if ($("#tech").open) drawLatency();
   drawVerdicts();
   drawModelStatus();
 }
@@ -306,11 +394,16 @@ function drawEvaluation() {
 /* ------------------------------------------------------------ wiring */
 function pressed(groupSel, btn) { $$(`${groupSel} button`).forEach((b) => b.setAttribute("aria-pressed", String(b === btn))); }
 $$("#split button").forEach((b) => b.addEventListener("click", () => {
-  split = b.dataset.split; pressed("#split", b); splitSub(); drawROC(); drawCMs(); drawMetricsTable();
+  simpleSplit = b.dataset.split; pressed("#split", b); renderHundred(); renderCombo();
+}));
+$$("#split-tech button").forEach((b) => b.addEventListener("click", () => {
+  split = b.dataset.split; pressed("#split-tech", b); splitSub(); drawROC(); drawCMs(); drawMetricsTable();
 }));
 $$("#zoom button").forEach((b) => b.addEventListener("click", () => { zoom = Number(b.dataset.zoom); pressed("#zoom", b); drawROC(); }));
 
-drawEvaluation();
+// The technical charts are drawn when that section is opened: closed, it has no width to draw at.
+$("#tech").addEventListener("toggle", () => { if ($("#tech").open) { drawEvaluation(); if (live) drawLatency(); } });
+renderSimple();
 refreshLive();
 setInterval(() => { if (!document.hidden) refreshLive(); }, 5000);
 let lastW = innerWidth, resizeTimer;
@@ -318,6 +411,7 @@ addEventListener("resize", () => {
   clearTimeout(resizeTimer);
   resizeTimer = setTimeout(() => {
     if (innerWidth === lastW) return;
-    lastW = innerWidth; drawEvaluation(); if (live) drawLatency();
+    lastW = innerWidth;
+    if ($("#tech").open) { drawEvaluation(); if (live) drawLatency(); }
   }, 150);
 });

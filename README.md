@@ -7,7 +7,7 @@ models trained in [`training/`](training/README.md).
 |---|---|
 | `/` Analyse a link | the whole analysis in six stages: input → DNS lookup (animated; live steps vs illustrations) → what each model reads → each model's score, time and status with its explanation → how the scores are combined → security report (verdict, ensemble score, warning signs, what to do, link anatomy, recent checks) |
 | `/insights` Model insights | accuracy tiles (models alone and with the allowlist), model-by-model comparison (F1 / accuracy / precision / recall / ROC-AUC), what each step adds, data split, LightGBM feature importance read from the loaded model, the 22 hand-picked links run live through the app |
-| `/dashboard` Dashboard | live timings measured on this server (per stage and per model, median and 95th percentile, refreshed every 5 s), verdict counts, model status; ROC curves and confusion matrices of every model on internal and external test, the ensemble comparison with 95% intervals, and what the allowlist does |
+| `/dashboard` Dashboard | in plain words: how many phishing links it catches and how many safe links it wrongly flags (out of 100, on familiar and on unfamiliar data), how fast a check is, and why three models beat one. Under *Technical details*: live timings measured on this server (per stage and per model, median and 95th percentile, refreshed every 5 s), verdict counts, model status; ROC curves and confusion matrices of every model on internal and external test, the ensemble comparison with 95% intervals, and what the allowlist does |
 | `/learn` How links work | interactive breakdown of a link's parts, and an animated DNS lookup (name → IP) that ends with a real lookup |
 
 | Model | Looks at |
