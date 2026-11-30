@@ -23,17 +23,26 @@ hdfcbank.com, are listed in `allowlist_extra.txt` (one domain per line; edit to 
 The page also lists **warning signs** found in the link
 (look-alike brand names, IP addresses, risky TLDs, link shorteners, …).
 
-Results on sites never seen in training (`reports/comparison.md`), models alone:
+Results on sites never seen in training (`reports/comparison.md`):
 
 | | Accuracy | Precision | Recall | F1 | ROC-AUC |
 |---|---|---|---|---|---|
-| Internal test | 0.9485 | 0.9416 | 0.8875 | 0.9137 | 0.9811 |
-| External dataset | 0.7365 | 0.8014 | 0.6670 | 0.7280 | 0.8659 |
+| Internal test, app (models + allowlist) | 0.9512 | 0.9526 | 0.8853 | 0.9177 | 0.9827 |
+| Internal test, models alone | 0.9485 | 0.9416 | 0.8875 | 0.9137 | 0.9811 |
+| External dataset, app (models + allowlist) | 0.7727 | 0.8775 | 0.6626 | 0.7551 | 0.9178 |
+| External dataset, models alone | 0.7365 | 0.8014 | 0.6670 | 0.7280 | 0.8659 |
 
-With the allowlist, training reported F1 0.9177 internal and 0.7551 external. Those numbers are
-flattered: the allowlist and part of the legit test links both come from the Tranco ranking, so
-on those links the allowlist can't be wrong. `training/evaluate_ensembles.py` reports them with
-and without those links.
+Internal test: 168,774 links on domains that never appear in training. External: 74,264 links
+from a dataset never used in training (27% of them are on domains that also occur in training).
+
+**Choosing the ensemble (Phase 5, `training/evaluate_ensembles.py`).** Hard voting, plain and
+calibrated soft voting, and stacking were compared, all fitted on validation only (out-of-fold,
+grouped by domain) with test and external scored once. Under a selection rule fixed in advance,
+the plain average with the tuned threshold (0.36) ties with the best on validation and is the
+simplest, so it stays. Stacking was 0.012 F1 better on the external set, but external isn't used
+for choosing. The allowlist's gain is real, not an artefact of the Tranco links in the test set
+(leaving those out changes F1 by about 0.002). On the external set it removes 2,861 false alarms
+(false-positive rate 18.6% → 10.4%) and passes 173 phishing links hosted on allowlisted domains.
 
 ## Run it
 

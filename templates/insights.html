@@ -2,7 +2,7 @@
 {% block title %}Model insights{% endblock %}
 {% block content %}
 {% set it = info.metrics.internal_test %}{% set ex = info.metrics.external_test %}
-{% set ita = info.metrics_with_allowlist.internal_test %}{% set exa = info.metrics_with_allowlist.external_test %}
+{% set itm = info.metrics_models_only.internal_test %}{% set exm = info.metrics_models_only.external_test %}
 <section class="hero" style="padding-bottom:0">
   <h1>How <span>accurate</span> is it?</h1>
   <p>The test numbers were measured on websites the models never saw during training.</p>
@@ -12,19 +12,20 @@
   <div class="card tile">
     <div class="k">Accuracy, unseen sites</div>
     <div class="v">{{ "%.1f" | format(it.accuracy * 100) }}%</div>
-    <div class="d">{{ "{:,}".format(info.rows.test) }} test links, same sources as training. Models alone
-      ({{ "%.1f" | format(ita.accuracy * 100) }}% with the allowlist)</div>
+    <div class="d">{{ "{:,}".format(info.rows.test) }} test links on domains never seen in training
+      (models alone: {{ "%.1f" | format(itm.accuracy * 100) }}%)</div>
   </div>
   <div class="card tile">
     <div class="k">ROC-AUC</div>
     <div class="v">{{ "%.3f" | format(it.roc_auc) }}</div>
-    <div class="d">models alone, internal test. 1.0 = always ranks phishing above legit</div>
+    <div class="d">internal test; 1.0 = always ranks phishing above legit
+      (models alone: {{ "%.3f" | format(itm.roc_auc) }})</div>
   </div>
   <div class="card tile">
     <div class="k">Accuracy, other dataset</div>
     <div class="v">{{ "%.1f" | format(ex.accuracy * 100) }}%</div>
-    <div class="d">{{ "{:,}".format(info.rows.external) }} links from a dataset never used in training. Models alone
-      ({{ "%.1f" | format(exa.accuracy * 100) }}% with the allowlist)</div>
+    <div class="d">{{ "{:,}".format(info.rows.external) }} links from a dataset never used in training
+      (models alone: {{ "%.1f" | format(exm.accuracy * 100) }}%)</div>
   </div>
   <div class="card tile">
     <div class="k">Hand-picked links, live</div>
@@ -62,9 +63,8 @@
     <h2>What each step adds</h2>
     <p class="sub" id="steps-sub"></p>
     <svg class="chart" id="steps" role="img" aria-label="Improvement from each step"></svg>
-    <p class="note">The allowlist step is flattered: its {{ "{:,}".format(info.allowlist_size) }} domains come from the
-      same Tranco ranking that supplies part of the legit test links, so on those links it can't be wrong.
-      The headline numbers above are the models alone.</p>
+    <p class="note">The allowlist ({{ "{:,}".format(info.allowlist_size) }} popular domains) mostly removes false alarms
+      on real sites. Its cost: a phishing page hosted on one of those domains is passed as safe.</p>
   </section>
   <section class="card">
     <h2>The data behind it</h2>

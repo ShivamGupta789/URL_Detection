@@ -155,12 +155,12 @@ class PhishingDetector:
             "trained_at": self.metadata.get("trained_at"),
             "rows": self.metadata.get("rows", {}),
             "synthetic_train_rows": self.metadata.get("synthetic_train_rows"),
-            # Models alone, and with the allowlist. The allowlist numbers are partly circular
-            # (Tranco domains are both the allowlist and legit test rows), so the models-only
-            # numbers are the headline. See training/evaluate_ensembles.py.
-            "metrics": {"internal_test": pick("test", "final"), "external_test": pick("external", "final")},
-            "metrics_with_allowlist": {"internal_test": pick("test", "final+allowlist"),
-                                       "external_test": pick("external", "final+allowlist")},
+            # The app as deployed (models + allowlist), and the models alone. Phase 5
+            # (training/evaluate_ensembles.py) checked that the allowlist's gain isn't an
+            # artefact of the Tranco rows in the test set.
+            "metrics": {"internal_test": pick("test", "final+allowlist"),
+                        "external_test": pick("external", "final+allowlist")},
+            "metrics_models_only": {"internal_test": pick("test", "final"), "external_test": pick("external", "final")},
         }
 
     def sanity_check(self) -> dict:
