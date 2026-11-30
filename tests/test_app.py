@@ -210,22 +210,22 @@ def test_static_traversal(client):
 
 # ---------------------------------------------------------------- new pages / APIs
 @pytest.mark.parametrize("path,text", [("/", b"Is this link"), ("/insights", b"How <span>accurate</span>"),
-                                       ("/learn", b"From name to address")])
+                                       ("/learn", b"From name to address"), ("/dashboard", b"How it <span>performs</span>")])
 def test_pages(client, path, text):
     r = client.get(path)
     assert r.status_code == 200 and text in r.data
 
 
-@pytest.mark.parametrize("asset", ["css/app.css", "js/common.js", "js/analyze.js", "js/dns.js", "js/insights.js", "js/learn.js"])
+@pytest.mark.parametrize("asset", ["css/app.css", "js/common.js", "js/analyze.js", "js/dns.js", "js/insights.js",
+                                   "js/learn.js", "js/dashboard.js"])
 def test_static_assets(client, asset):
     assert client.get(f"/static/{asset}").status_code == 200
 
 
-def test_report_images(client):
-    assert client.get("/reports/roc_curves.png").content_type == "image/png"
-    assert client.get("/reports/comparison.csv").status_code == 404      # only whitelisted images
-    assert client.get("/reports/lightgbm_feature_importance.png").status_code == 404   # now drawn live
-    assert client.get("/reports/..%2Fmain.py").status_code == 404
+def test_reports_folder_is_not_served(client):
+    """Training figures are drawn live now (insights, dashboard); nothing in reports/ is served raw."""
+    for path in ("/reports/roc_curves.png", "/reports/evaluation.json", "/reports/..%2Fmain.py"):
+        assert client.get(path).status_code == 404
 
 
 @pytest.mark.parametrize("url", [
@@ -303,7 +303,7 @@ def test_html_is_not_injected(client):
     r = client.post("/predict", json={"url": "evil.com/<script>alert(1)</script>"})
     assert r.status_code == 200      # returned as JSON data; the page renders it with textContent
     js = "".join(client.get(f"/static/js/{f}").get_data(as_text=True)
-                 for f in ("common.js", "analyze.js", "dns.js", "insights.js", "learn.js"))
+                 for f in ("common.js", "analyze.js", "dns.js", "insights.js", "learn.js", "dashboard.js"))
     assert "textContent" in js and "innerHTML" not in js and "insertAdjacentHTML" not in js
 
 
@@ -363,3 +363,50 @@ def test_sanity_check_uses_the_live_app(detector):
     assert s["total"] == 22 and len(s["rows"]) == 22
     for r in s["rows"]:
         assert r["verdict"] == detector.predict(r["url"])["verdict"]
+
+
+# ---------------------------------------------------------------- dashboard
+def test_evaluation_api_serves_the_published_summary(client):
+    import json
+    d = client.get("/api/evaluation").get_json()
+    assert d == json.loads((ROOT / "reports" / "evaluation.json").read_text())
+    for split in ("test", "external"):
+        names = [m["name"] for m in d["splits"][split]["models"]]
+        assert {"logreg_char", "lightgbm", "char_cnn", "ensemble", "app"} <= set(names)
+
+
+def test_evaluation_summary_matches_the_models_saved_metrics(detector):
+    """The dashboard's numbers must agree with the metrics saved when the models were trained."""
+    import json
+    d = json.loads((ROOT / "reports" / "evaluation.json").read_text())
+    saved = detector.metadata["metrics"]
+    rename = {"ensemble": "final", "app": "final+allowlist"}
+    for split in ("test", "external"):
+        for m in d["splits"][split]["models"]:
+            want = saved[split][rename.get(m["name"], m["name"])]
+            assert m["metrics"]["f1"] == pytest.approx(want["f1"], abs=1e-3), (split, m["name"])
+            assert m["roc_auc"] == pytest.approx(want["roc_auc"], abs=1e-3), (split, m["name"])
+            c = m["confusion"]
+            assert sum(c.values()) == d["splits"][split]["rows"]
+    assert d["app"]["threshold"] == detector.threshold and d["app"]["models"] == detector.model_names
+
+
+def test_metrics_api_measures_real_requests(detector):
+    c = create_app(detector).test_client()
+    empty = c.get("/api/metrics").get_json()
+    assert empty["stages"] == {} and empty["requests"] == {}
+    c.post("/api/analyze", json={"url": "https://secret-token-abc.example.com/login?pw=hunter2"})
+    m = c.get("/api/metrics").get_json()
+    assert m["requests"]["/api/analyze"] == 1 and sum(m["verdicts"].values()) == 1
+    for stage in ("analyze_total", "prediction", "explanations", "model:logreg_char", "model:lightgbm", "model:char_cnn"):
+        assert m["stages"][stage]["n"] == 1 and m["stages"][stage]["p50"] >= 0
+    text = c.get("/api/metrics").get_data(as_text=True)
+    assert "secret-token" not in text and "hunter2" not in text and "example.com" not in text
+
+
+def test_dashboard_without_evaluation_still_works(detector, monkeypatch, tmp_path):
+    import main
+    monkeypatch.setattr(main, "EVALUATION_FILE", tmp_path / "missing.json")
+    c = main.create_app(detector).test_client()
+    assert b"No evaluation on this server" in c.get("/dashboard").data
+    assert c.get("/api/evaluation").get_json()["code"] == "not_found"

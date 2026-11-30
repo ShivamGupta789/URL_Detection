@@ -20,9 +20,10 @@
       <span>PhishGuard</span>
     </a>
     <nav class="nav-links" aria-label="Main">
-      <a href="{{ url_for('index') }}" {% if page == 'check' %}aria-current="page"{% endif %}>Check a link</a>
-      <a href="{{ url_for('insights') }}" {% if page == 'insights' %}aria-current="page"{% endif %}>Model insights</a>
-      <a href="{{ url_for('learn') }}" {% if page == 'learn' %}aria-current="page"{% endif %}>How links work</a>
+      <a href="{{ url_for('index') }}" {% if page == 'check' %}aria-current="page"{% endif %}><span class="full">Check a link</span><span class="abbr">Check</span></a>
+      <a href="{{ url_for('insights') }}" {% if page == 'insights' %}aria-current="page"{% endif %}><span class="full">Model insights</span><span class="abbr">Insights</span></a>
+      <a href="{{ url_for('dashboard') }}" {% if page == 'dashboard' %}aria-current="page"{% endif %}><span class="full">Dashboard</span><span class="abbr">Stats</span></a>
+      <a href="{{ url_for('learn') }}" {% if page == 'learn' %}aria-current="page"{% endif %}><span class="full">How links work</span><span class="abbr">Learn</span></a>
     </nav>
   </div>
 </header>

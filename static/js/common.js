@@ -32,6 +32,16 @@ function svg(tag, attrs = {}, ...children) {
 
 const pct = (p, digits = 0) => `${(p * 100).toFixed(digits)}%`;
 
+/* ---- chart helpers (insights, dashboard) */
+// Draw each chart at its real pixel width, so text stays readable on phones.
+const widthOf = (node, fallback) => Math.max(300, Math.round(node.getBoundingClientRect().width) || fallback);
+
+// A bar with a rounded data end (right) and a square baseline end (left).
+function roundedRight(x, y, w, h, r) {
+  r = Math.min(r, w, h / 2);
+  return `M${x},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x} Z`;
+}
+
 async function postJSON(url, body) {
   let res;
   try {

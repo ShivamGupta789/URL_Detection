@@ -239,3 +239,15 @@ def test_soft_vote_needs_two_models():
     one = [{"name": "a", "status": "ok", "probability": 0.9}, {"name": "b", "status": "error", "probability": None}]
     with pytest.raises(ModelsUnavailable):
         soft_vote(one, ["a", "b"], 0.36)
+
+
+def test_telemetry_percentiles_and_window():
+    from phishguard.telemetry import Telemetry
+    t = Telemetry(window=100, clock=lambda: 1000.0)
+    for v in range(1, 201):                     # only the last 100 (101..200) are kept
+        t.record("x", v)
+    t.record("x", None)
+    s = t.summary()["stages"]["x"]
+    assert s["n"] == 100 and s["max"] == 200 and s["p50"] == 150 and s["p95"] == 195
+    t.count("/api/analyze", "safe"); t.count("/api/dns")
+    assert t.summary()["requests"] == {"/api/analyze": 1, "/api/dns": 1} and t.summary()["verdicts"] == {"safe": 1}

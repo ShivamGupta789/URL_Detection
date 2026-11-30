@@ -6,7 +6,8 @@ models trained in [`training/`](training/README.md).
 | Page | What it shows |
 |---|---|
 | `/` Analyse a link | the whole analysis in six stages: input → DNS lookup (animated; live steps vs illustrations) → what each model reads → each model's score, time and status with its explanation → how the scores are combined → security report (verdict, ensemble score, warning signs, what to do, link anatomy, recent checks) |
-| `/insights` Model insights | accuracy tiles (models alone and with the allowlist), model-by-model comparison (F1 / accuracy / precision / recall / ROC-AUC), what each step adds, data split, LightGBM feature importance read from the loaded model, the 22 hand-picked links run live through the app, ROC and confusion-matrix figures from training |
+| `/insights` Model insights | accuracy tiles (models alone and with the allowlist), model-by-model comparison (F1 / accuracy / precision / recall / ROC-AUC), what each step adds, data split, LightGBM feature importance read from the loaded model, the 22 hand-picked links run live through the app |
+| `/dashboard` Dashboard | live timings measured on this server (per stage and per model, median and 95th percentile, refreshed every 5 s), verdict counts, model status; ROC curves and confusion matrices of every model on internal and external test, the ensemble comparison with 95% intervals, and what the allowlist does |
 | `/learn` How links work | interactive breakdown of a link's parts, and an animated DNS lookup (name → IP) that ends with a real lookup |
 
 | Model | Looks at |
@@ -53,8 +54,9 @@ pip install -r requirements.txt
 python main.py                      # http://127.0.0.1:8000
 ```
 
-The models must be in `artifacts/`: after a new Colab run, unzip `phishing_models.zip` there and
-`reports.zip` into `reports/`.
+The models must be in `artifacts/`: after a new Colab run, unzip `phishing_models.zip` there, copy
+`comparison.md` from `reports.zip` into `reports/`, and rebuild the dashboard data with
+`python training/evaluate_ensembles.py validation_export.zip --publish reports` (see `training/README.md`).
 
 **Production:** `gunicorn -w 2 -b 0.0.0.0:8000 "main:create_app()"`, or with Docker:
 ```bash
@@ -118,6 +120,10 @@ Other endpoints:
   Results are cached for 5 minutes (`cached`, `cached_age_s`), and each client may start 20
   new lookups per minute.
 - `GET /health`: model status (`ok`, or `degraded` if an ensemble model isn't loaded) and test metrics
+- `GET /api/metrics`: timings measured on this server since it started (per stage: runs, median,
+  95th percentile, max), request and verdict counts. Only numbers, never links; kept in memory per
+  process (with several gunicorn workers, each reports its own).
+- `GET /api/evaluation`: `reports/evaluation.json`, the evaluation summary the dashboard draws
 
 **Explanations** (`explanations` in `/api/analyze`, not in `/predict`) are computed from the
 models themselves:
@@ -159,13 +165,14 @@ phishguard/
   explain.py          per-model contributions (exact for LogReg/LightGBM, occlusion for the CNN)
   limits.py           DNS result cache and per-client rate limit
   sanity.py           the 22 hand-picked links, checked live for /insights
+  telemetry.py        in-memory timings for /dashboard (numbers only)
 dns_trace.py          hop-by-hop DNS trace (root -> TLD -> nameservers)
 allowlist_extra.txt   extra official domains treated as legit
-templates/            base.html + index (analysis), insights, learn, _dns_stage (shared DNS animation)
+templates/            base.html + index (analysis), insights, dashboard, learn, _dns_stage (shared DNS animation)
 static/css/app.css    all styles (dark theme, responsive)
-static/js/            common.js (helpers), analyze.js (analysis page), dns.js (DNS animation), insights.js (charts), learn.js
+static/js/            common.js (helpers), analyze.js (analysis page), dns.js (DNS animation), insights.js, dashboard.js (charts), learn.js
 artifacts/            trained models + url_features.py (from Colab)
-reports/              training results: comparison table, ROC and confusion-matrix figures
+reports/              evaluation.json (read by /dashboard) + evaluation.md (Phase 5 report), training comparison table
 training/             scripts to retrain the models on Colab
 tests/                pytest tests
 ```

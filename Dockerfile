@@ -13,7 +13,7 @@ COPY phishguard/ phishguard/
 COPY templates/ templates/
 COPY static/ static/
 COPY artifacts/ artifacts/
-COPY reports/*.png reports/
+COPY reports/evaluation.json reports/
 
 EXPOSE 8000
 CMD ["gunicorn", "-w", "2", "-b", "0.0.0.0:8000", "--access-logfile", "-", "main:create_app()"]

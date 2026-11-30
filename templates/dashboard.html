@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<section class="hero" style="padding-bottom:0">
+  <h1>How it <span>performs</span></h1>
+  <p>Live timings from this server, and the full evaluation of every model on links it never trained on.</p>
+</section>
+
+<!-- ======================================================= live server -->
+<section class="card" style="margin-top:22px" aria-labelledby="live-title">
+  <div class="chart-head">
+    <div>
+      <h2 id="live-title">This server, live</h2>
+      <p class="sub" style="margin:0">Measured on real requests since the server started. Only timings and verdict
+        counts are kept, never the links.</p>
+    </div>
+    <span class="live-dot" id="live-status" aria-live="polite">connecting…</span>
+  </div>
+  <div class="grid grid-4" id="live-tiles"></div>
+  <div class="grid grid-2 align-start" style="margin-top:16px">
+    <div>
+      <h3 class="mini-title">Time per stage (milliseconds)</h3>
+      <div id="latency"></div>
+    </div>
+    <div>
+      <h3 class="mini-title">Verdicts given</h3>
+      <div id="verdicts"></div>
+      <h3 class="mini-title" style="margin-top:18px">Models</h3>
+      <div id="model-status"></div>
+    </div>
+  </div>
+</section>
+
+{% if evaluation %}
+{% set src = evaluation.source %}
+<!-- ======================================================== accuracy -->
+<section class="card" style="margin-top:16px" aria-labelledby="acc-title">
+  <div class="chart-head">
+    <div>
+      <h2 id="acc-title">Accuracy, model by model</h2>
+      <p class="sub" style="margin:0" id="split-sub"></p>
+    </div>
+    <div class="seg" id="split" role="group" aria-label="Test set">
+      <button type="button" data-split="test" aria-pressed="true">Internal test</button>
+      <button type="button" data-split="external" aria-pressed="false">External dataset</button>
+    </div>
+  </div>
+  <div class="grid grid-2 align-start">
+    <div>
+      <div class="chart-head" style="margin-bottom:6px">
+        <h3 class="mini-title" style="margin:0">ROC curves</h3>
+        <div class="seg small" id="zoom" role="group" aria-label="False-positive range">
+          <button type="button" data-zoom="1" aria-pressed="true">All</button>
+          <button type="button" data-zoom="0.1" aria-pressed="false">FPR ≤ 10%</button>
+        </div>
+      </div>
+      <div class="legend small" id="roc-legend"></div>
+      <svg class="chart" id="roc" role="img" aria-label="ROC curves of every model"></svg>
+      <p class="note">Each curve trades catching phishing (up) against false alarms (right). Dots: where each model
+        actually decides (0.5 for single models, {{ evaluation.app.threshold }} for the ensemble).</p>
+    </div>
+    <div>
+      <h3 class="mini-title">Confusion matrices at the decision threshold</h3>
+      <div class="cm-grid" id="cms"></div>
+    </div>
+  </div>
+  <div style="overflow-x:auto"><div id="metrics-table"></div></div>
+</section>
+
+<!-- ======================================================= strategies -->
+<section class="card" style="margin-top:16px" aria-labelledby="strat-title">
+  <h2 id="strat-title">Choosing how to combine the models</h2>
+  <p class="sub">F1 of every strategy with its 95% interval (bootstrap over domains). Everything was tuned on
+    validation only; the choice was made on validation by a rule fixed in advance. Test and external were scored
+    once, afterwards.</p>
+  <div class="legend small" id="strat-legend"></div>
+  <div class="strat-panels" id="strategies"></div>
+  <p class="note" id="strat-rule"></p>
+</section>
+
+<!-- ======================================================== allowlist -->
+<section class="card" style="margin-top:16px" aria-labelledby="allow-title">
+  <h2 id="allow-title">What the allowlist does</h2>
+  <p class="sub">Links on popular domains are treated as safe. The cost: a phishing page hosted on one of those
+    domains is passed as safe too.</p>
+  <div class="grid grid-2 align-start" id="allowlist"></div>
+</section>
+
+<p class="note" style="margin-top:16px">Source: <code>reports/evaluation.json</code>, generated
+  {{ evaluation.generated_at[:10] }} by <code>training/evaluate_ensembles.py</code> from the Colab export
+  ({{ "{:,}".format(src.rows.test) }} internal test and {{ "{:,}".format(src.rows.external) }} external links;
+  {% if src.tranco_list %}Tranco list {{ src.tranco_list.list_id }} of {{ src.tranco_list.date }}; {% endif %}
+  every model's numbers re-checked against its training results). Full write-up:
+  <code>reports/evaluation.md</code>.</p>
+{% else %}
+<section class="card" style="margin-top:16px">
+  <h2>No evaluation on this server</h2>
+  <p class="sub">Run <code>python training/evaluate_ensembles.py validation_export.zip --publish reports</code> to
+    add the model-by-model evaluation. Live timings above work without it.</p>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>window.EVALUATION = {{ evaluation | tojson }};</script>
+<script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
+{% endblock %}

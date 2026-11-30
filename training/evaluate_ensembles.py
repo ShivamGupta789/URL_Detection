@@ -28,6 +28,9 @@ each test set is broken down by source and label (see ALLOWLIST_NOTE). Nothing h
 artifacts/ensemble.json; the output is a report to review.
 
 Output (default outputs/ensemble_evaluation/): report.md, results.csv, results.json.
+With --publish DIR it also writes DIR/evaluation.json (a compact summary the app's /dashboard
+draws: per-model confusion matrices and ROC curves, the strategy comparison, the allowlist's
+effect) and DIR/evaluation.md (the report). The app ships with reports/ as DIR.
 """
 from __future__ import annotations
 
@@ -41,13 +44,14 @@ import math
 import warnings
 import zipfile
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable
 
 import numpy as np
 from sklearn.isotonic import IsotonicRegression
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import average_precision_score, roc_auc_score
+from sklearn.metrics import average_precision_score, roc_auc_score, roc_curve
 from sklearn.model_selection import GroupKFold
 
 EPS = 1e-7
@@ -516,6 +520,70 @@ def evaluate(data, folds: int = 5, bootstrap: int = 1000, seed: int = 42) -> dic
     }
 
 
+# ---------------------------------------------------------------- dashboard
+MODEL_LABELS = {"logreg_char": "Logistic Regression", "lightgbm": "LightGBM", "random_forest": "Random Forest",
+                "char_cnn": "Character CNN"}
+# FPR grid for the ROC curves: dense where phishing detectors operate (low false-positive rates).
+ROC_GRID = np.unique(np.round(np.concatenate([np.linspace(0, 0.1, 51), np.linspace(0.1, 1, 46)]), 4))
+
+
+def roc_points(y, score) -> list:
+    """The ROC curve sampled on ROC_GRID: [[fpr, tpr], ...], small enough to ship with the app."""
+    fpr, tpr, _ = roc_curve(y, score)
+    return [[float(f), round(float(t), 4)] for f, t in zip(ROC_GRID, np.interp(ROC_GRID, fpr, tpr))]
+
+
+def _operating(y, score, pred, label, threshold, kind) -> dict:
+    m = metrics(y, score, pred)
+    return {"label": label, "kind": kind, "threshold": threshold, "roc_auc": m["roc_auc"],
+            "confusion": {k: m[k] for k in ("tp", "fp", "tn", "fn")},
+            "metrics": {k: m[k] for k in ("accuracy", "precision", "recall", "f1", "fpr")},
+            "roc": roc_points(y, score)}
+
+
+def dashboard_summary(data, res) -> dict:
+    """Everything /dashboard shows, computed from the export: nothing typed in by hand."""
+    s, app_thr = data["splits"], res["checks"]["app_threshold"]
+    voting = (data["app_ensemble"] or {}).get("models", THREE)
+    out = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+           "source": {"rows": res["checks"]["rows"], "phishing_rate": res["checks"]["phishing_rate"],
+                      "tranco_list": data["manifest"].get("tranco_list"),
+                      "alignment": res["checks"]["alignment"], "models": data["models"],
+                      "external_rows_on_train_domains": res["checks"]["external_rows_on_train_domains"]},
+           "app": {"models": voting, "threshold": app_thr},
+           "splits": {}}
+    for k in ("test", "external"):
+        d, y = s[k], s[k]["y"]
+        rows = [_operating(y, d["P"][m], d["P"][m] >= 0.5, MODEL_LABELS.get(m, m), 0.5, "model")
+                | {"name": m} for m in data["models"]]
+        if app_thr is not None:
+            ens = np.column_stack([d["P"][m] for m in voting]).mean(axis=1)
+            rows.append(_operating(y, ens, ens >= app_thr, f"Ensemble (average of {len(voting)})", app_thr,
+                                   "ensemble") | {"name": "ensemble"})
+            al = d["allowlisted"]
+            rows.append(_operating(y, np.where(al, 0.0, ens), (ens >= app_thr) & ~al, "App (ensemble + allowlist)",
+                                   app_thr, "app") | {"name": "app"})
+        out["splits"][k] = {"rows": int(d["n"]), "phishing": int(y.sum()), "models": rows}
+    out["strategies"] = [{"key": r["key"], "label": r["label"], "family": r["family"], "config": r["config"],
+                          "threshold": r["threshold"],
+                          **{k: (None if r.get(k) is None else
+                                 {"f1": r[k]["f1"], "precision": r[k]["precision"], "recall": r[k]["recall"],
+                                  "fpr": r[k]["fpr"],
+                                  "f1_ci": res["bootstrap"].get(k, {}).get("per_strategy", {}).get(r["key"], {})
+                                  .get("f1_ci")}) for k in SPLITS}}
+                         for r in res["rows"]]
+    out["selection"] = {**res["selection"], "rule": res["selection_rule"], "baseline": BASELINE,
+                        "folds": res["folds"]}
+    out["allowlist"] = {"size_note": ALLOWLIST_NOTE, "overlap": res["allowlist"]["overlap"],
+                        "effect": {k: {"before": v["three/app_current"]["models_only"],
+                                       "after": v["three/app_current"]["with_allowlist"],
+                                       "excl_tranco_before": v["three/app_current"]["models_only_excl_tranco"],
+                                       "excl_tranco_after": v["three/app_current"]["with_allowlist_excl_tranco"],
+                                       **v["three/app_current"]["allowlist_effect"]}
+                                   for k, v in res["allowlist"]["views"].items() if "three/app_current" in v}}
+    return out
+
+
 # ------------------------------------------------------------------- output
 def _f(v, nd=4):
     return "" if v is None else (f"{v:.{nd}f}" if isinstance(v, float) else str(v))
@@ -530,6 +598,19 @@ def _table(head, body):
     lines = ["| " + " | ".join(head) + " |", "|" + "---|" * len(head)]
     lines += ["| " + " | ".join(str(c) for c in r) + " |" for r in body]
     return "\n".join(lines)
+
+
+def _clean(o):
+    """JSON-safe: numpy scalars to Python, NaN/inf to null."""
+    if isinstance(o, dict):
+        return {k: _clean(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [_clean(v) for v in o]
+    if isinstance(o, (np.floating, float)):
+        return None if not math.isfinite(float(o)) else float(o)
+    if isinstance(o, (np.integer, np.bool_)):
+        return o.item()
+    return o
 
 
 def write_report(res: dict, out: Path) -> None:
@@ -635,17 +716,7 @@ def write_report(res: dict, out: Path) -> None:
                 w.writerow([r["key"], r["config"], r["strategy"], r["threshold"], split,
                             *[m[k] for k in cols], *c])
 
-    def clean(o):
-        if isinstance(o, dict):
-            return {k: clean(v) for k, v in o.items()}
-        if isinstance(o, (list, tuple)):
-            return [clean(v) for v in o]
-        if isinstance(o, (np.floating, float)):
-            return None if not math.isfinite(float(o)) else float(o)
-        if isinstance(o, (np.integer, np.bool_)):
-            return o.item()
-        return o
-    (out / "results.json").write_text(json.dumps(clean(res), indent=1))
+    (out / "results.json").write_text(json.dumps(_clean(res), indent=1))
 
 
 def main():
@@ -656,6 +727,8 @@ def main():
     ap.add_argument("--bootstrap", type=int, default=1000, help="resamples for the intervals (0 = none)")
     ap.add_argument("--seed", type=int, default=42)
     ap.add_argument("--allow-problems", action="store_true", help="report even if the data checks fail")
+    ap.add_argument("--publish", metavar="DIR", help="also write evaluation.json + evaluation.md for the app "
+                                                     "(the app reads ../reports/)")
     args = ap.parse_args()
 
     # The local scikit-learn / SciPy pair warns about an unused solver option on every fit.
@@ -667,6 +740,12 @@ def main():
                          + "\n(--allow-problems to report anyway)")
     res = evaluate(data, args.folds, args.bootstrap, args.seed)
     write_report(res, Path(args.out))
+    if args.publish:
+        pub = Path(args.publish)
+        pub.mkdir(parents=True, exist_ok=True)
+        (pub / "evaluation.json").write_text(json.dumps(_clean(dashboard_summary(data, res)), separators=(",", ":")))
+        (pub / "evaluation.md").write_text((Path(args.out) / "report.md").read_text())
+        print(f"published: {pub / 'evaluation.json'}, {pub / 'evaluation.md'}")
     sel = res["selection"]
     print(f"configurations: {', '.join(res['configs'])}; strategies: {len(res['rows'])}")
     print(f"best on validation: {sel['val_best']}; recommended by the rule: {sel['recommended']}"

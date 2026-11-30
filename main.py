@@ -4,13 +4,16 @@ Flask web app for the phishing URL detector.
     python main.py                         # http://127.0.0.1:8000
     gunicorn -w 2 -b 0.0.0.0:8000 "main:create_app()"
 
-Pages:  /  (checker)   /insights  (model accuracy charts)   /learn  (URL parts + DNS demo)
+Pages:  /  (checker)   /insights  (model accuracy charts)   /dashboard  (evaluation + live timings)
+        /learn  (URL parts + DNS demo)
 API:    POST /api/analyze {"url"}  -> every stage: models (status, time), aggregation, reasons, parts
         POST /predict {"url"}  (original endpoint, kept)   POST /api/anatomy {"url"}   GET /health
         POST /api/dns {"url"}  -> final IPs (OS resolver) + a real hop-by-hop trace (dns_trace.py)
+        GET /api/metrics  -> this server's measured timings   GET /api/evaluation -> reports/evaluation.json
 
 Environment variables: MODEL_DIR (default ./artifacts), HOST, PORT, FLASK_DEBUG=1.
 """
+import json
 import logging
 import os
 import socket
@@ -18,16 +21,17 @@ import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from pathlib import Path
 
-from flask import Flask, abort, g, jsonify, render_template, request, send_from_directory
+from flask import Flask, abort, g, jsonify, render_template, request
 from werkzeug.exceptions import HTTPException
 
 import dns_trace
 from detector import InvalidURL, ModelsUnavailable, PhishingDetector
 from phishguard.limits import RateLimiter, TTLCache
+from phishguard.telemetry import Telemetry
 
 BASE_DIR = Path(__file__).resolve().parent
 REPORT_DIR = BASE_DIR / "reports"
-REPORT_IMAGES = {"roc_curves.png", "confusion_matrices.png"}
+EVALUATION_FILE = REPORT_DIR / "evaluation.json"   # written by training/evaluate_ensembles.py --publish
 DNS_TIMEOUT = 3.0
 TRACE_TIMEOUT = 8.0      # the whole root -> TLD -> nameserver walk
 DNS_CACHE_SECONDS = 300  # repeat lookups of the same host within 5 minutes reuse the result
@@ -74,6 +78,13 @@ def create_app(detector: PhishingDetector | None = None) -> Flask:
     app.extensions["detector"] = detector
     dns_cache = TTLCache(ttl=DNS_CACHE_SECONDS)
     dns_limit = RateLimiter(limit=DNS_RATE_LIMIT, window=60)
+    telemetry = Telemetry()
+    app.extensions["telemetry"] = telemetry
+    try:
+        evaluation = json.loads(EVALUATION_FILE.read_text())
+    except (OSError, ValueError):
+        log.warning("no evaluation summary at %s: /dashboard shows live timings only", EVALUATION_FILE)
+        evaluation = None
 
     def url_from_json():
         data = request.get_json(silent=True)
@@ -99,7 +110,13 @@ def create_app(detector: PhishingDetector | None = None) -> Flask:
         return response
 
     def analyse(url):
+        start = time.perf_counter()
         result = detector.predict(url)
+        telemetry.record("prediction", (time.perf_counter() - start) * 1000)
+        for m in result["models"]:
+            if m["status"] == "ok":
+                telemetry.record(f"model:{m['name']}", m["ms"])
+        telemetry.count(request.path, result["verdict"])
         g.domain, g.verdict = result["domain"], result["verdict"]
         return result
 
@@ -118,11 +135,9 @@ def create_app(detector: PhishingDetector | None = None) -> Flask:
     def learn():
         return render_template("learn.html", page="learn", info=detector.info())
 
-    @app.get("/reports/<name>")
-    def report_image(name):
-        if name not in REPORT_IMAGES:
-            abort(404)
-        return send_from_directory(REPORT_DIR, name, max_age=3600)
+    @app.get("/dashboard")
+    def dashboard():
+        return render_template("dashboard.html", page="dashboard", info=detector.info(), evaluation=evaluation)
 
     # -------------------------------------------------------------------- API
     @app.post("/predict")
@@ -138,6 +153,8 @@ def create_app(detector: PhishingDetector | None = None) -> Flask:
         predicted = time.perf_counter()
         explanations = detector.explain(result["checked"])
         done = time.perf_counter()
+        telemetry.record("explanations", (done - predicted) * 1000)
+        telemetry.record("analyze_total", (done - start) * 1000)
         return jsonify(schema_version=API_SCHEMA_VERSION, **result, explanations=explanations,
                        timing={"total_ms": round((done - start) * 1000, 2),
                                "prediction_ms": round((predicted - start) * 1000, 2),
@@ -163,9 +180,26 @@ def create_app(detector: PhishingDetector | None = None) -> Flask:
             resp = error(f"Too many DNS lookups. Please wait {retry:.0f} seconds.", "rate_limited", 429)
             resp[0].headers["Retry-After"] = str(max(1, int(retry)))
             return resp
-        value = {**resolve(host), "trace": trace(host)}
+        t0 = time.perf_counter()
+        value = {**resolve(host)}
+        t1 = time.perf_counter()
+        value["trace"] = trace(host)
+        telemetry.record("dns_resolve", (t1 - t0) * 1000)
+        telemetry.record("dns_trace", (time.perf_counter() - t1) * 1000)
+        telemetry.count(request.path)
         dns_cache.put(host, value)
         return jsonify(host=host, **value, cached=False, cached_age_s=0)
+
+    @app.get("/api/metrics")
+    def metrics():
+        """Timings measured on this server since it started (numbers only, no links)."""
+        return jsonify(**telemetry.summary(), model_status=detector.registry.status())
+
+    @app.get("/api/evaluation")
+    def evaluation_summary():
+        if evaluation is None:
+            return error("No evaluation summary on this server.", "not_found", 404)
+        return jsonify(evaluation)
 
     @app.get("/health")
     def health():

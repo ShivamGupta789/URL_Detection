@@ -226,3 +226,19 @@ def test_app_artifacts_are_not_touched(result4):
     """The evaluation only reports; the app's ensemble config stays as it is."""
     cfg = json.loads((ROOT / "artifacts" / "ensemble.json").read_text())
     assert cfg["models"] == ev.THREE and cfg["threshold"] == 0.36
+
+
+def test_dashboard_summary_is_computed_from_the_export(export4, result4):
+    data = ev.load_export(export4)
+    d = ev.dashboard_summary(data, result4)
+    t = d["splits"]["test"]
+    assert [m["name"] for m in t["models"]] == MODELS4 + ["ensemble", "app"]
+    for m in t["models"]:
+        assert sum(m["confusion"].values()) == t["rows"] == 2000
+        assert m["roc"][0][0] == 0 and m["roc"][-1] == [1.0, 1.0]
+        assert all(a[1] <= b[1] + 1e-9 for a, b in zip(m["roc"], m["roc"][1:]))      # TPR never falls
+    app = next(m for m in t["models"] if m["name"] == "app")
+    al = data["splits"]["test"]["allowlisted"]
+    assert app["confusion"]["tp"] + app["confusion"]["fp"] <= int((~al).sum())
+    assert d["selection"]["recommended"] == result4["selection"]["recommended"]
+    json.dumps(ev._clean(d))

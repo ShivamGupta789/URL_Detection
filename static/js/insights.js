@@ -11,8 +11,6 @@ const fmt = (m, v) => (v == null ? "n/a" : m === "roc_auc" ? v.toFixed(3) : pct(
 let metric = "f1";
 const SHORT = { logreg_char: "Logistic Reg.", lightgbm: "LightGBM", random_forest: "Random Forest",
   char_cnn: "Char CNN", final: `Average of ${N}`, "final+allowlist": "+ allowlist (app)" };
-// Draw each chart at its real pixel width, so text stays readable on phones.
-const widthOf = (node, fallback) => Math.max(300, Math.round(node.getBoundingClientRect().width) || fallback);
 
 /* --------------------------------------------- grouped horizontal bars */
 function drawComparison() {
@@ -67,10 +65,6 @@ function drawComparison() {
   drawTable();
 }
 
-function roundedRight(x, y, w, h, r) {
-  r = Math.min(r, w, h / 2);
-  return `M${x},${y} H${x + w - r} Q${x + w},${y} ${x + w},${y + r} V${y + h - r} Q${x + w},${y + h} ${x + w - r},${y + h} H${x} Z`;
-}
 
 function drawTable() {
   const box = $("#cmp-table");
