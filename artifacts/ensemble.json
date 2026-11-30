@@ -1,0 +1,14 @@
+{
+  "method": "soft_vote",
+  "models": [
+    "logreg_char",
+    "lightgbm",
+    "char_cnn"
+  ],
+  "threshold": 0.36,
+  "allowlist": "allowlist.txt",
+  "label_meaning": {
+    "1": "phishing",
+    "0": "legit"
+  }
+}

@@ -1,0 +1,13 @@
+# Official domains of brands the models were taught to watch for (BRANDS in
+# artifacts/url_features.py) that are not in the top-10k allowlist.
+# One registered domain per line. URLs on these domains are treated as legit.
+hdfcbank.com
+hdfc.com
+icicibank.com
+icici.com
+sbi.co.in
+onlinesbi.sbi
+hsbc.com
+hsbc.co.in
+axisbank.com
+kotak.com

@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}How links work{% endblock %}
+{% block content %}
+<section class="hero" style="padding-bottom:0">
+  <h1>How a link <span>really</span> works</h1>
+  <p>Learn to read a link the way your browser does, then watch how a name like
+     <code>github.com</code> turns into the address of a real computer.</p>
+</section>
+
+<!-- ============================================================ anatomy -->
+<h2 class="section-title" id="anatomy">1. The parts of a link</h2>
+<p class="section-lead">Type any link, or try an example. Hover a part to see what it does. Phishers rely on
+  people reading links from the left; your browser decides by the <b>domain</b> just before the first <code>/</code>.</p>
+<section class="card">
+  <form class="url-form left" id="a-form" autocomplete="off">
+    <input class="input" id="a-url" type="text" spellcheck="false" maxlength="2048" aria-label="Link to break down"
+           value="https://accounts.google.com:443/signin/v2?continue=https%3A%2F%2Fmail.google.com&hl=en#password">
+    <button class="btn" type="submit">Break it down</button>
+  </form>
+  <div class="chips left" id="a-examples">
+    <button class="chip" type="button" data-url="https://accounts.google.com/signin/v2?continue=https%3A%2F%2Fmail.google.com&hl=en#password"><span class="tag">real</span>accounts.google.com</button>
+    <button class="chip" type="button" data-url="http://paypal.com.secure-login.verify-account.xyz/webscr?cmd=_login"><span class="tag">fake subdomain</span>paypal.com.secure-login…</button>
+    <button class="chip" type="button" data-url="https://www.paypal.com@evil-site.top/login"><span class="tag">@ trick</span>paypal.com@evil-site.top</button>
+    <button class="chip" type="button" data-url="http://203.0.113.45:8080/office365/login.php"><span class="tag">raw IP</span>203.0.113.45:8080</button>
+    <button class="chip" type="button" data-url="https://shop.example.co.uk/cart?item=42&qty=1"><span class="tag">two-part TLD</span>example.co.uk</button>
+  </div>
+  <div class="error" id="a-error" role="alert" style="text-align:left;margin-left:0"></div>
+  <div class="anatomy big" id="a-out" style="margin-top:6px"></div>
+  <div id="a-real"></div>
+  <div class="part-cards" id="a-cards"></div>
+  <div id="a-query"></div>
+</section>
+
+<!-- ================================================================ DNS -->
+<h2 class="section-title" id="dns">2. From name to address: DNS</h2>
+<p class="section-lead">Computers find each other by IP address (like <code>140.82.121.4</code>), not by name. Before
+  your browser can load a page, it asks the <b>Domain Name System</b> to translate the name. Press play to watch the
+  lookup. This server really asks a root server, then the TLD servers, then the domain's own nameservers, so every
+  server name, reply, cache time and IP address you see is <b>live data</b> for the link you enter.</p>
+<section class="card">
+  <form class="url-form left" id="d-form" autocomplete="off">
+    <input class="input" id="d-url" type="text" spellcheck="false" maxlength="2048" aria-label="Domain to look up" value="www.github.com">
+    <button class="btn" id="d-play" type="submit">▶ Play lookup</button>
+  </form>
+  <div class="dns-controls">
+    <button class="btn ghost small" id="d-step" type="button">Next step ›</button>
+    <button class="btn ghost small" id="d-reset" type="button">Reset</button>
+    <label>Speed
+      <span class="seg" id="d-speed" role="group" aria-label="Animation speed">
+        <button type="button" data-s="0.5" aria-pressed="false">0.5×</button>
+        <button type="button" data-s="1" aria-pressed="true">1×</button>
+        <button type="button" data-s="2" aria-pressed="false">2×</button>
+      </span>
+    </label>
+    <span class="legend" style="margin-left:auto">
+      <span><i class="sw" style="background:var(--s1);border-radius:50%"></i>question</span>
+      <span><i class="sw" style="background:var(--s2);border-radius:50%"></i>answer</span>
+    </span>
+  </div>
+  <div class="error" id="d-error" role="alert" style="text-align:left;margin:0 0 8px"></div>
+  <div class="grid dns-grid" id="d-grid">
+    <div class="dns-stage"><svg class="dns" id="d-svg" viewBox="0 0 900 440" role="img" aria-label="DNS lookup animation"></svg></div>
+    <ol class="steps" id="d-steps"></ol>
+  </div>
+  <div class="dns-answer" id="d-answer" hidden></div>
+</section>
+
+<!-- =============================================================== tips -->
+<h2 class="section-title">3. Read a link like a pro</h2>
+<p class="section-lead">Four habits that catch most phishing links before you click.</p>
+<div class="tips">
+  <div class="tip"><h4>Find the real domain</h4><p>Look at the two words just before the first <code>/</code>, e.g.
+    <code>verify-account.xyz</code> in <code>paypal.com.verify-account.xyz/login</code>. That's who owns the page.</p></div>
+  <div class="tip"><h4>Spot look-alikes</h4><p><code>g00gle</code>, <code>paypa1</code>, <code>rnicrosoft</code> or a
+    Cyrillic <code>а</code>: one swapped character is enough for a different website.</p></div>
+  <div class="tip"><h4>Distrust the extras</h4><p>An <code>@</code> before the domain, a raw IP address, a strange port or
+    a link shortener are rare on real sites and common in attacks.</p></div>
+  <div class="tip"><h4>The padlock isn't proof</h4><p><code>https</code> only means the connection is encrypted. Most
+    phishing sites have a valid certificate too.</p></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/learn.js') }}"></script>
+{% endblock %}

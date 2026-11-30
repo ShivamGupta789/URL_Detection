@@ -1,0 +1,12 @@
+# For training (Colab already has most of these; colab_runner.ipynb installs the rest)
+pandas
+numpy
+scikit-learn
+lightgbm
+tldextract
+joblib
+matplotlib
+kagglehub
+torch
+onnx
+onnxruntime

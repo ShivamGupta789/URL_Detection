@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Check a link{% endblock %}
+{% block content %}
+<section class="hero">
+  <h1>Is this link <span>safe</span>?</h1>
+  <p>Paste any link. Three machine-learning models and a set of look-alike rules check it in a
+     fraction of a second, and show you why.</p>
+  <form class="url-form" id="form" autocomplete="off">
+    <input class="input" id="url" type="text" inputmode="url" spellcheck="false" maxlength="2048"
+           placeholder="Paste a link, e.g. paypal-secure-login.verify-account.xyz/signin"
+           aria-label="Link to check" autofocus>
+    <button class="btn" id="submit" type="submit">Check link</button>
+  </form>
+  <div class="chips" id="examples">
+    <button class="chip" type="button" data-url="https://github.com/login"><span class="tag">safe</span>github.com/login</button>
+    <button class="chip" type="button" data-url="g00gle.com"><span class="tag">look-alike</span>g00gle.com</button>
+    <button class="chip" type="button" data-url="http://paypal.com.account-verify.ru/login"><span class="tag">fake subdomain</span>paypal.com.account-verify.ru</button>
+    <button class="chip" type="button" data-url="http://192.168.13.7/bank/update.php"><span class="tag">IP address</span>192.168.13.7/bank</button>
+  </div>
+  <div class="error" id="error" role="alert"></div>
+</section>
+
+<section class="result" id="result" hidden aria-live="polite">
+  <div class="verdict" id="verdict">
+    <div class="badge" id="v-badge"></div>
+    <div style="min-width:0">
+      <h2 id="v-title"></h2>
+      <p id="v-text"></p>
+      <div class="url" id="v-url"></div>
+    </div>
+    <div class="verdict-actions">
+      <a class="btn ghost small" id="v-learn" href="/learn">See its DNS lookup</a>
+      <button class="btn small" id="again" type="button">Check another link</button>
+    </div>
+  </div>
+
+  <div class="grid grid-2">
+    <div class="card">
+      <h2>Phishing risk</h2>
+      <p class="sub" id="risk-sub"></p>
+      <div class="gauge-wrap">
+        <svg class="gauge" id="gauge" viewBox="0 0 240 150" role="img" aria-labelledby="gauge-title">
+          <title id="gauge-title">Phishing risk gauge</title>
+        </svg>
+        <div class="legend-row">
+          <span><i class="sw" style="background:var(--good)"></i>safe zone</span>
+          <span><i class="sw" style="background:var(--crit)"></i>phishing zone</span>
+          <span><i style="width:0;height:12px;border-left:2px dashed var(--muted)"></i>threshold</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>What each model says</h2>
+      <p class="sub">Probability that the link is phishing. Hover a bar for details.</p>
+      <div class="hbars" id="models"></div>
+      <div class="axis-h"><span></span><div class="ticks" id="models-axis"></div><span></span></div>
+      <p class="note" id="models-note"></p>
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Anatomy of this link</h2>
+    <p class="sub">Each part coloured by what it does. Hover a part to learn more,
+      or <a href="/learn">explore how links work</a>.</p>
+    <div class="anatomy" id="anatomy"></div>
+    <div id="real-domain"></div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Warning signs</h2>
+    <p class="sub">Simple checks on the link itself, most serious first.</p>
+    <ul class="reasons" id="reasons"></ul>
+  </div>
+</section>
+
+<section class="card" id="recent-card" style="margin-top:24px">
+  <div class="chart-head">
+    <div>
+      <h2>Your recent checks</h2>
+      <p class="sub" style="margin:0">Risk of each link you checked, on one scale. Saved only in this browser.</p>
+    </div>
+    <button class="linkish" id="recent-clear" type="button">Clear</button>
+  </div>
+  <div id="recent"></div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>window.APP = {{ {"threshold": info.threshold} | tojson }};</script>
+<script src="{{ url_for('static', filename='js/check.js') }}"></script>
+{% endblock %}

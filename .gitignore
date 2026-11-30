@@ -1,0 +1,41 @@
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+.venv/
+venv/
+ENV/
+env.bak/
+venv.bak/
+.DS_Store
+
+# training outputs (large / regenerated)
+training/data/
+training/artifacts/
+training/outputs/
+training.zip
+
+# downloaded from Colab (unzipped into artifacts/ and reports/)
+phishing_models.zip
+reports.zip
+# models not used by the app (large)
+artifacts/random_forest.joblib
+artifacts/char_cnn.pt
+.pytest_cache/
+
+# local editor / Claude Code settings (contain machine paths)
+.claude/

@@ -1,0 +1,337 @@
+"""
+Tests for the detector and the Flask app, using the real models in artifacts/.
+
+    python -m pytest -q
+"""
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from detector import InvalidURL, PhishingDetector  # noqa: E402
+from main import create_app  # noqa: E402
+
+LEGIT = [
+    "google.com",
+    "https://www.github.com/login",
+    "https://accounts.google.com/signin/v2/identifier",
+    "https://www.paypal.com/signin",
+    "amazon.in/gp/cart/view.html",
+    "https://en.wikipedia.org/wiki/Phishing",
+    "youtube.com/watch?v=dQw4w9WgXcQ",
+    "https://secure.chase.com/web/auth/dashboard",
+    "https://login.microsoftonline.com/common/oauth2/authorize",
+    "https://onlinebanking.hdfcbank.com/",          # from allowlist_extra.txt
+    "https://www.icicibank.com/",
+    "https://www.bbc.co.uk/news",
+    "https://www.mysmallbakery.com/menu",           # unknown but harmless site
+    "https://www.python.org/downloads/",
+    "\ufeffhttps://github.com",                      # invisible char at the start (copy-paste)
+]
+PHISHING = [
+    "paypal-secure-login.verify-account.xyz/signin",
+    "http://192.168.13.7/bank/update.php",
+    "appleid.apple.com.verify-session.top/login",
+    "login.microsoftonline.com.secure-auth.tk/owa",
+    "amaz0n-security-alert.com/verify?id=8823",
+    "dropbox.com.file-share.ga/document.php",
+    "caseid100893457.firebaseapp.com",
+    "http://paypal.com.account-verify.ru/login",
+    "http://micros0ft-office365.com/login",
+    "http://hdfc-netbanking-kyc-update.in/login.php",
+    "http://hdfcbank.com.kyc-update.xyz/",
+    "http://3232235777/login",                      # IP written as one decimal number
+    "http://0xc0a80101/bank",                       # IP written in hex
+    "http://[2001:db8::1]:8080/",                   # IPv6
+    "http://user@paypal.com@evil-host.com/login",
+    "https://sites.google.com/view/wellsfargo-secure-login",
+    "https://bit.ly/3Abc9Zz",
+]
+
+
+@pytest.fixture(scope="session")
+def detector():
+    return PhishingDetector(ROOT / "artifacts")
+
+
+@pytest.fixture(scope="session")
+def client(detector):
+    app = create_app(detector)
+    app.config["TESTING"] = True
+    return app.test_client()
+
+
+# ---------------------------------------------------------------- detector
+@pytest.mark.parametrize("url", LEGIT)
+def test_legit_urls(detector, url):
+    r = detector.predict(url)
+    assert r["verdict"] == "safe" and not r["is_phishing"], r
+
+
+@pytest.mark.parametrize("url", PHISHING)
+def test_phishing_urls(detector, url):
+    r = detector.predict(url)
+    assert r["verdict"] == "phishing" and r["is_phishing"], r
+    assert r["reasons"], "a phishing result should explain itself"
+
+
+def test_result_shape(detector):
+    r = detector.predict("paypal-secure-login.verify-account.xyz/signin")
+    assert [m["name"] for m in r["models"]] == detector.model_names
+    assert all(0 <= m["probability"] <= 1 for m in r["models"])
+    avg = sum(m["probability"] for m in r["models"]) / len(r["models"])
+    assert r["probability"] == pytest.approx(avg, abs=1e-3)
+    assert r["domain"] == "verify-account.xyz"
+
+
+def test_allowlist_overrides_models(detector):
+    # Logistic regression alone scores this ~0.96; the allowlist makes it legit.
+    r = detector.predict("https://www.paypal.com/signin")
+    assert r["allowlisted"] and r["probability"] == 0.0
+    assert r["models"][0]["probability"] > 0.5
+
+
+def test_shared_platform_not_allowlisted(detector):
+    assert not detector.predict("sites.google.com/view/paypal-login-verify")["allowlisted"]
+
+
+def test_reasons(detector):
+    texts = lambda u: " ".join(x["text"] for x in detector.reasons(u))
+    assert "look-alike" in texts("amaz0n-security-alert.com/verify")
+    assert "IP address" in texts("http://192.168.13.7/bank/update.php")
+    assert ".xyz" in texts("paypal-secure-login.verify-account.xyz/signin")
+    assert "paypal" in texts("paypal-secure-login.verify-account.xyz/signin")
+    assert "shortener" in texts("bit.ly/3xyzabc")
+    assert "HTTPS" in texts("http://example-shop.com")
+
+
+@pytest.mark.parametrize("bad", [
+    "", "   ", "\t\n", "hello", "localhost", "not a url.com", "exa mple.com", "example.com\x00",
+    "javascript:alert(1)", "data:text/html,x", "file:///etc/passwd", "ftp://files.example.com/a",
+    "mailto:a@b.com", "tel:+123456", "http://", "http:///path", "//", "@", "http://@/", "?q=1", "/path",
+    "#frag", ".com", "..com", "example..com", "-.com", "exa_mple-.com", "x.y", "intranet.local",
+    "http://999.1.1.1/", "http://[::zz]/", "http://[::1", "example.com:abc", "example.com:0",
+    "example.com:99999999999999999999", "a" * 3000 + ".com", "<script>alert(1)</script>",
+    "example.com\u200b/login", "https://exa\u200bmple.com", 123, None, True, ["a.com"],
+])
+def test_invalid_input(detector, bad):
+    with pytest.raises(InvalidURL):
+        detector.predict(bad)
+
+
+def test_accepts_common_forms(detector):
+    for u in ["Example.COM", "  https://example.com/  ", "http://example.com:8080/x", "sub.example.co.uk",
+              "//example.com/x", "http://user:pass@example.com/", "https://münchen.de/", "https://пример.рф/",
+              "http://127.0.0.1/", "http://[::1]/", "a.co"]:
+        detector.predict(u)
+
+
+@pytest.mark.parametrize("variant", [
+    "mysmallbakery.com", "MYSMALLBAKERY.COM", "https://www.mysmallbakery.com/", "mysmallbakery.com.",
+    "mysmallbakery.com/#", "mysmallbakery.com?", "mysmallbakery.com/?#", "http://mysmallbakery.com:80/",
+    "https://mysmallbakery.com:443", "//mysmallbakery.com", "  mysmallbakery.com\n",
+])
+def test_same_site_same_score(detector, variant):
+    # Different spellings of one address must get one score.
+    base = detector.predict("mysmallbakery.com")["probability"]
+    assert detector.predict(variant)["probability"] == pytest.approx(base, abs=1e-4)
+
+
+def test_non_ascii_path_is_encoded(detector):
+    r = detector.predict("https://mysmallbakery.com/路径/😀")
+    assert r["checked"] == "https://mysmallbakery.com/%E8%B7%AF%E5%BE%84/%F0%9F%98%80"
+    assert r["verdict"] == "safe"
+
+
+@pytest.mark.parametrize("url", ["https://\u0430pple.com/login", "https://p\u0430ypal.com/signin",
+                                 "https://g\u043e\u043egle.com"])
+def test_homograph(detector, url):
+    r = detector.predict(url)
+    assert r["verdict"] in ("phishing", "suspicious")
+    assert any("alphabets" in x["text"] for x in r["reasons"])
+
+
+def test_pure_non_latin_domain_not_flagged_as_mixed(detector):
+    assert not any("alphabets" in x["text"] for x in detector.reasons("https://münchen.de/"))
+    assert not any("alphabets" in x["text"] for x in detector.reasons("https://пример.рф/"))
+
+
+def test_invisible_character_message(detector):
+    with pytest.raises(InvalidURL, match="invisible"):
+        detector.predict("paypal.com\u200b.evil.com")
+
+
+def test_deterministic(detector):
+    u = "amaz0n-security-alert.com/verify?id=8823"
+    assert len({detector.predict(u)["probability"] for _ in range(5)}) == 1
+
+
+# ---------------------------------------------------------------- flask
+def test_index(client):
+    r = client.get("/")
+    assert r.status_code == 200 and b"Phishing URL Detector" in r.data and b"Is this link" in r.data
+
+
+def test_predict_endpoint(client):
+    r = client.post("/predict", json={"url": "paypal-secure-login.verify-account.xyz/signin"})
+    assert r.status_code == 200
+    assert r.get_json()["verdict"] == "phishing"
+
+
+@pytest.mark.parametrize("body", [{}, {"link": "x.com"}, {"url": ""}, {"url": "hello"}, {"url": 5},
+                                  {"url": None}, {"url": True}, {"url": ["a.com"]}, {"url": {"a": 1}},
+                                  ["x.com"], "x.com", 42])
+def test_predict_bad_json(client, body):
+    r = client.post("/predict", json=body)
+    assert r.status_code == 400 and "error" in r.get_json()
+
+
+@pytest.mark.parametrize("data,ctype", [("nope", "application/json"), ("{url: a.com", "application/json"),
+                                        ("url=google.com", "application/x-www-form-urlencoded"),
+                                        ("google.com", "text/plain"), (b'{"url":"\xff.com"}', "application/json"),
+                                        ("[" * 5000 + "]" * 5000, "application/json"), ("", None)])
+def test_predict_not_json(client, data, ctype):
+    r = client.post("/predict", data=data, content_type=ctype)
+    assert r.status_code == 400 and "error" in r.get_json()
+
+
+def test_unknown_route(client):
+    r = client.get("/nope")
+    assert r.status_code == 404 and "error" in r.get_json()
+
+
+def test_static_traversal(client):
+    assert client.get("/static/css/app.css").status_code == 200
+    assert client.get("/static/../main.py").status_code == 404
+
+
+# ---------------------------------------------------------------- new pages / APIs
+@pytest.mark.parametrize("path,text", [("/", b"Is this link"), ("/insights", b"How <span>accurate</span>"),
+                                       ("/learn", b"From name to address")])
+def test_pages(client, path, text):
+    r = client.get(path)
+    assert r.status_code == 200 and text in r.data
+
+
+@pytest.mark.parametrize("asset", ["css/app.css", "js/common.js", "js/check.js", "js/insights.js", "js/learn.js"])
+def test_static_assets(client, asset):
+    assert client.get(f"/static/{asset}").status_code == 200
+
+
+def test_report_images(client):
+    assert client.get("/reports/roc_curves.png").content_type == "image/png"
+    assert client.get("/reports/comparison.csv").status_code == 404      # only whitelisted images
+    assert client.get("/reports/..%2Fmain.py").status_code == 404
+
+
+@pytest.mark.parametrize("url", [
+    "https://user:pw@login.paypal.com.secure-verify.co.uk:8443/signin?session=abc#top",
+    "github.com", "http://192.168.1.4/a", "http://[::1]:8080/x", "https://münchen.de/straße",
+])
+def test_anatomy_joins_back(client, detector, url):
+    r = client.post("/api/anatomy", json={"url": url}).get_json()
+    assert "".join(p["text"] for p in r["parts"]) == detector.clean(url)
+
+
+def test_anatomy_types(client):
+    r = client.post("/api/anatomy", json={"url": "https://user@login.paypal.com.evil.co.uk:8443/a?b=1#c"}).get_json()
+    types = [p["type"] for p in r["parts"] if p["type"] != "sep"]
+    assert types == ["scheme", "userinfo", "subdomain", "domain", "suffix", "port", "path", "query", "fragment"]
+    assert r["domain"] == "evil.co.uk"
+
+
+def test_predict_includes_parts(client):
+    r = client.post("/predict", json={"url": "g00gle.com"}).get_json()
+    assert [p["type"] for p in r["parts"]] == ["domain", "sep", "suffix"]
+
+
+def test_dns_api(client, monkeypatch):
+    import main
+    seen = []
+    monkeypatch.setattr(main, "resolve", lambda host: seen.append(host) or
+                        {"found": True, "ipv4": ["192.0.2.1"], "ipv6": [], "ms": 1.0, "canonical": ""})
+    monkeypatch.setattr(main, "trace", lambda host: {"ok": True, "result": "answer", "hops": [{"zone": "."}]})
+    r = client.post("/api/dns", json={"url": "https://WWW.GitHub.com:443/login"}).get_json()
+    assert r["host"] == "www.github.com" and r["ipv4"] == ["192.0.2.1"] and seen == ["www.github.com"]
+    assert r["trace"]["ok"] and r["trace"]["hops"] == [{"zone": "."}]
+    r = client.post("/api/dns", json={"url": "http://user@example.org/x"}).get_json()
+    assert r["host"] == "example.org"
+
+
+@pytest.mark.parametrize("url", ["http://1.2.3.4/", "http://[::1]/", "http://3232235777/"])
+def test_dns_api_ip_needs_no_lookup(client, url):
+    r = client.post("/api/dns", json={"url": url}).get_json()
+    assert r["host"] == "" and r["found"] is False
+
+
+def test_dns_api_bad_input(client):
+    assert client.post("/api/dns", json={"url": "hello"}).status_code == 400
+    assert client.post("/api/dns", json={}).status_code == 400
+
+
+def test_resolve_handles_unknown_domain():
+    import main
+    r = main.resolve("does-not-exist.invalid")
+    assert r["found"] is False and "error" in r
+
+
+def test_predict_get_not_allowed(client):
+    r = client.get("/predict")
+    assert r.status_code == 405 and "error" in r.get_json()
+
+
+def test_body_too_large(client):
+    r = client.post("/predict", json={"url": "a.com/" + "x" * 20000})
+    assert r.status_code == 413 and "too large" in r.get_json()["error"]
+
+
+def test_max_length_boundary(client):
+    assert client.post("/predict", json={"url": "a.com/" + "x" * 2042}).status_code == 200
+    assert client.post("/predict", json={"url": "a.com/" + "x" * 2043}).status_code == 400
+
+
+def test_health(client):
+    r = client.get("/health").get_json()
+    assert r["status"] == "ok" and len(r["models"]) == 3
+
+
+def test_html_is_not_injected(client):
+    r = client.post("/predict", json={"url": "evil.com/<script>alert(1)</script>"})
+    assert r.status_code == 200      # returned as JSON data; the page renders it with textContent
+    js = "".join(client.get(f"/static/js/{f}").get_data(as_text=True)
+                 for f in ("common.js", "check.js", "insights.js", "learn.js"))
+    assert "textContent" in js and "innerHTML" not in js and "insertAdjacentHTML" not in js
+
+
+def test_original_input_is_echoed(client):
+    r = client.post("/predict", json={"url": "  HTTPS://Example.com:443/?  "}).get_json()
+    assert r["url"] == "HTTPS://Example.com:443/?"
+    assert r["checked"] == "https://example.com"
+
+
+@pytest.mark.parametrize("url", ["g90gle.com", "g09gle.com", "g00gle.com", "gooogle.com", "googel.com",
+                                 "goog1e.com", "paypa1.com", "arnazon.com", "rnicrosoft.com", "faceb00k.com",
+                                 "neftlix.com", "linkedln.com", "y0utube.com", "f1ipkart.com", "whatsap.com",
+                                 "amaz0n-security.com", "icic1bank.com"])
+def test_typosquat_flagged_by_rule(detector, url):
+    r = detector.predict(url)
+    assert r["verdict"] == "phishing", r
+    assert any(x.get("rule") for x in r["reasons"])
+
+
+@pytest.mark.parametrize("url", ["maple.com", "ample.com", "abode.com", "purchase.com", "pineapple.com",
+                                 "stream.com", "steak.com", "chose.com", "goggles.com", "doodle.com",
+                                 "simple.com", "eagle.com", "binary.com", "wellness.com", "goal.com"])
+def test_normal_words_not_flagged_as_lookalike(detector, url):
+    r = detector.predict(url)
+    assert not any(x.get("rule") for x in r["reasons"]), r["reasons"]
+    assert r["verdict"] == "safe", r
+
+
+def test_rule_flag_field(detector):
+    r = detector.predict("g90gle.com")
+    assert r["flagged_by_rule"] and r["probability"] < r["threshold"]
+    assert not detector.predict("paypal-secure-login.verify-account.xyz/signin")["flagged_by_rule"]

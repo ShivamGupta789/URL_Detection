@@ -1,0 +1,10 @@
+.git
+.venv
+.claude
+training
+tests
+*.zip
+*.pkl
+*.pdf
+artifacts/random_forest.joblib
+artifacts/char_cnn.pt

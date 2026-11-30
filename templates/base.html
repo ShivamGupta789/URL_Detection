@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>{% block title %}PhishGuard{% endblock %} · Phishing URL Detector</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%233ddc84' d='M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3z'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body>
+<div class="backdrop" aria-hidden="true"></div>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="logo" href="{{ url_for('index') }}">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true">
+        <path fill="#3ddc84" d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3z"/>
+        <path fill="none" stroke="#062611" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" d="m8.5 12 2.5 2.5 4.5-5"/>
+      </svg>
+      <span>PhishGuard</span>
+    </a>
+    <nav class="nav-links" aria-label="Main">
+      <a href="{{ url_for('index') }}" {% if page == 'check' %}aria-current="page"{% endif %}>Check a link</a>
+      <a href="{{ url_for('insights') }}" {% if page == 'insights' %}aria-current="page"{% endif %}>Model insights</a>
+      <a href="{{ url_for('learn') }}" {% if page == 'learn' %}aria-current="page"{% endif %}>How links work</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+  <div class="wrap">
+    {% block content %}{% endblock %}
+  </div>
+</main>
+
+<footer class="site">
+  <div class="wrap">
+    <span>Soft vote of {{ info.models | length }} ML models + look-alike rules · threshold {{ (info.threshold * 100) | round | int }}%</span>
+    <span>A result is a guide, not a guarantee. Never enter passwords on a link you don't trust.</span>
+  </div>
+</footer>
+
+<div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+<script src="{{ url_for('static', filename='js/common.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>
