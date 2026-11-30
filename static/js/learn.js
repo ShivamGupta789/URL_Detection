@@ -177,7 +177,13 @@ function traceSteps(host, domain, hops) {
           ". The resolver repeats the lookup for that name (not drawn) to get the IP address."] });
     } else if (h.kind === "nxdomain") {
       steps.push({ from: node, to: "resolver", kind: "a", fail: true, bubble: "NXDOMAIN: no such name",
-        text: [`Reply in ${took}: `, code("NXDOMAIN"), `. The ${zoneName(h.zone)} registry has no domain by that name. Taken-down phishing domains end here.`] });
+        text: node === "auth"
+          // The domain exists; its own nameserver says this particular name doesn't.
+          ? [`Reply in ${took}: `, code("NXDOMAIN"), ". ", code(h.zone), " exists, but its own nameserver says there is no name ",
+            code(host), " (a mistyped or removed subdomain)."]
+          // The registry for the ending has no such domain registered (or it was taken down).
+          : [`Reply in ${took}: `, code("NXDOMAIN"), `. The ${zoneName(h.zone)} registry has no domain `, code(domain),
+            ". It was never registered, or has been removed. Taken-down phishing domains end here."] });
     } else {
       steps.push({ from: node, to: "resolver", kind: "a", fail: true, bubble: "no IPv4 address",
         text: [`Reply in ${took}: the name exists, but has no IPv4 address.`] });
@@ -324,6 +330,7 @@ async function prepare() {
   const tld = suffix.split(".").pop();
   const path = anat.parts.find((p) => p.type === "path")?.text || "/";
   reset();
+  dns.domain = anat.domain;
   dns.labels = nodeLabels(tld, anat.domain, dnsRes.trace?.ok ? dnsRes.trace.hops : null);
   setNodeLabels(dns.labels);
   dns.steps = makeSteps(dnsRes.host, tld, anat.domain, path, dnsRes);
@@ -350,7 +357,8 @@ function showAnswer() {
     const total = tr.hops.reduce((t, h) => t + h.ms, 0);
     const reply = (h) => h.kind === "referral" ? `go to ${h.next_zone} (${plural(h.ns_count, "server")})`
       : h.kind === "answer" ? (h.answers.length ? h.answers.slice(0, 2).join(", ") + (h.answers.length > 2 ? ", …" : "") : `alias → ${h.cname}`)
-        : h.kind === "nxdomain" ? "NXDOMAIN (doesn't exist)" : "no IPv4 address";
+        : h.kind === "nxdomain" ? (nodeFor(h.zone, dns.domain) === "auth" ? "NXDOMAIN (no such name in this domain)"
+          : "NXDOMAIN (domain not registered)") : "no IPv4 address";
     const body = el("tbody", {}, ...tr.hops.map((h, i) => el("tr", {},
       el("td", { text: String(i + 1) }),
       el("td", { class: "mono", text: zoneName(h.zone) }),

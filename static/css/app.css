@@ -429,3 +429,4 @@ table.data.trace td.wrap { word-break: break-all; min-width: 140px; }
 .note.warn-text { color: var(--warn); }
 table.data.trace td:nth-last-child(-n+2), table.data.trace th:nth-last-child(-n+2) { white-space: nowrap; }
 .hbar-row.failed .val { color: var(--warn); } .hbar-row.nonvoting { opacity: .75; }
+table.data.trace td:nth-child(3) { white-space: nowrap; }
