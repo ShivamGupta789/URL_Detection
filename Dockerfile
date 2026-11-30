@@ -9,6 +9,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY main.py detector.py dns_trace.py allowlist_extra.txt ./
+COPY phishguard/ phishguard/
 COPY templates/ templates/
 COPY static/ static/
 COPY artifacts/ artifacts/

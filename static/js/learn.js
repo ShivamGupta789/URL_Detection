@@ -363,7 +363,9 @@ function showAnswer() {
       el("div", { class: "table-scroll" }, el("table", { class: "data trace" },
         el("thead", {}, el("tr", {}, ...["#", "Zone", "Server asked", "Reply", "Cache (TTL)", "Time"].map((t) => el("th", { text: t })))),
         body)),
-      el("div", { class: "note", text: `Traced live by this server, one query per hop: ${Math.round(total)} ms in total. ` +
+      el("div", { class: "note", text: (r.cached
+        ? `Traced by this server ${r.cached_age_s} s ago (results are reused for 5 minutes), one query per hop: ${Math.round(total)} ms in total. `
+        : `Traced live by this server just now, one query per hop: ${Math.round(total)} ms in total. `) +
         "A resolver usually has the root and TLD replies cached already, so in practice only the last hop is needed." }));
     const last = tr.hops[tr.hops.length - 1], parent = tr.hops[tr.hops.length - 2];
     const ns = (last.kind === "referral" ? last.ns : parent?.ns) || [];

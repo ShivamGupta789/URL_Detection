@@ -5,7 +5,8 @@ Flask web app for the phishing URL detector.
     gunicorn -w 2 -b 0.0.0.0:8000 "main:create_app()"
 
 Pages:  /  (checker)   /insights  (model accuracy charts)   /learn  (URL parts + DNS demo)
-API:    POST /predict {"url"}   POST /api/anatomy {"url"}   GET /health
+API:    POST /api/analyze {"url"}  -> every stage: models (status, time), aggregation, reasons, parts
+        POST /predict {"url"}  (original endpoint, kept)   POST /api/anatomy {"url"}   GET /health
         POST /api/dns {"url"}  -> final IPs (OS resolver) + a real hop-by-hop trace (dns_trace.py)
 
 Environment variables: MODEL_DIR (default ./artifacts), HOST, PORT, FLASK_DEBUG=1.
@@ -17,17 +18,22 @@ import time
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeout
 from pathlib import Path
 
-from flask import Flask, abort, jsonify, render_template, request, send_from_directory
+from flask import Flask, abort, g, jsonify, render_template, request, send_from_directory
 from werkzeug.exceptions import HTTPException
 
 import dns_trace
-from detector import InvalidURL, PhishingDetector
+from detector import InvalidURL, ModelsUnavailable, PhishingDetector
+from phishguard.limits import RateLimiter, TTLCache
 
 BASE_DIR = Path(__file__).resolve().parent
 REPORT_DIR = BASE_DIR / "reports"
 REPORT_IMAGES = {"roc_curves.png", "confusion_matrices.png", "lightgbm_feature_importance.png"}
 DNS_TIMEOUT = 3.0
 TRACE_TIMEOUT = 8.0      # the whole root -> TLD -> nameserver walk
+DNS_CACHE_SECONDS = 300  # repeat lookups of the same host within 5 minutes reuse the result
+DNS_RATE_LIMIT = 20      # new (uncached) DNS lookups per client per minute
+API_SCHEMA_VERSION = 1
+log = logging.getLogger("phishguard")
 _dns_pool = ThreadPoolExecutor(max_workers=4, thread_name_prefix="dns")
 
 
@@ -62,16 +68,40 @@ def create_app(detector: PhishingDetector | None = None) -> Flask:
     app = Flask(__name__)
     app.config["MAX_CONTENT_LENGTH"] = 16 * 1024       # requests only carry one URL
     app.json.sort_keys = False
-    # Load the models once at startup, so the first request isn't slow and a
-    # missing/broken model file stops the app immediately with a clear error.
+    # Load the models once at startup (never per request). A model that fails to load is
+    # reported as unavailable; if none of the ensemble models load, the app doesn't start.
     detector = detector or PhishingDetector(os.getenv("MODEL_DIR", BASE_DIR / "artifacts"))
     app.extensions["detector"] = detector
+    dns_cache = TTLCache(ttl=DNS_CACHE_SECONDS)
+    dns_limit = RateLimiter(limit=DNS_RATE_LIMIT, window=60)
 
     def url_from_json():
         data = request.get_json(silent=True)
         if not isinstance(data, dict) or "url" not in data:
             abort(400, description='Send JSON like {"url": "example.com"}.')
         return data["url"]
+
+    def error(message, code, status):
+        return jsonify(error=message, code=code), status
+
+    @app.before_request
+    def start_timer():
+        g.start = time.perf_counter()
+
+    @app.after_request
+    def log_request(response):
+        if request.path.startswith(("/api/", "/predict")):
+            # Only the registered domain is logged, never the full link: links can carry
+            # personal data (tokens, e-mail addresses) in their path or query.
+            log.info("%s %s %s %.1fms%s", request.method, request.path, response.status_code,
+                     (time.perf_counter() - g.get("start", time.perf_counter())) * 1000,
+                     f" domain={g.domain} verdict={g.verdict}" if "verdict" in g else "")
+        return response
+
+    def analyse(url):
+        result = detector.predict(url)
+        g.domain, g.verdict = result["domain"], result["verdict"]
+        return result
 
     # ------------------------------------------------------------------ pages
     @app.get("/")
@@ -96,7 +126,17 @@ def create_app(detector: PhishingDetector | None = None) -> Flask:
     # -------------------------------------------------------------------- API
     @app.post("/predict")
     def predict():
-        return jsonify(detector.predict(url_from_json()))
+        """Original endpoint, kept for compatibility (same fields; new ones are only added)."""
+        return jsonify(analyse(url_from_json()))
+
+    @app.post("/api/analyze")
+    def analyze():
+        """Every stage of the analysis in one response (see README.md for the format)."""
+        start = time.perf_counter()
+        result = analyse(url_from_json())
+        return jsonify(schema_version=API_SCHEMA_VERSION, **result,
+                       timing={"total_ms": round((time.perf_counter() - start) * 1000, 2),
+                               "models_ms": round(sum(m["ms"] or 0 for m in result["models"]), 2)})
 
     @app.post("/api/anatomy")
     def anatomy():
@@ -108,29 +148,50 @@ def create_app(detector: PhishingDetector | None = None) -> Flask:
         host = detector.dns_host(url_from_json())
         if not host:
             return jsonify(host="", found=False, error="This link uses an IP address, so no DNS lookup is needed.")
-        return jsonify(host=host, **resolve(host), trace=trace(host))
+        cached = dns_cache.get(host)
+        if cached:
+            value, age = cached
+            return jsonify(host=host, **value, cached=True, cached_age_s=round(age))
+        allowed, retry = dns_limit.allow(request.remote_addr or "?")
+        if not allowed:
+            resp = error(f"Too many DNS lookups. Please wait {retry:.0f} seconds.", "rate_limited", 429)
+            resp[0].headers["Retry-After"] = str(max(1, int(retry)))
+            return resp
+        value = {**resolve(host), "trace": trace(host)}
+        dns_cache.put(host, value)
+        return jsonify(host=host, **value, cached=False, cached_age_s=0)
 
     @app.get("/health")
     def health():
-        return jsonify(status="ok", **detector.info())
+        info = detector.info()
+        degraded = any(m["voting"] and not m["loaded"] for m in info["model_status"])
+        return jsonify(status="degraded" if degraded else "ok", **info)
 
     # ----------------------------------------------------------------- errors
+    # Every error is JSON {"error": <message safe to show>, "code": <machine-readable>}.
+    # Internal details (paths, stack traces) only go to the server log.
     @app.errorhandler(InvalidURL)
     def invalid_url(e):
-        return jsonify(error=str(e)), 400
+        return error(str(e), "invalid_url", 400)
+
+    @app.errorhandler(ModelsUnavailable)
+    def models_unavailable(e):
+        log.error("too few models available: %s", e)
+        return error(str(e), "models_unavailable", 503)
 
     @app.errorhandler(413)
     def too_large(e):
-        return jsonify(error="The request is too large. Send a single URL."), 413
+        return error("The request is too large. Send a single URL.", "too_large", 413)
 
     @app.errorhandler(HTTPException)
     def http_error(e):
-        return jsonify(error=e.description), e.code
+        codes = {400: "bad_request", 404: "not_found", 405: "method_not_allowed"}
+        return error(e.description, codes.get(e.code, "http_error"), e.code)
 
     @app.errorhandler(Exception)
     def server_error(e):
-        app.logger.exception("unhandled error on %s", request.path)
-        return jsonify(error="Something went wrong. Please try again."), 500
+        log.exception("unhandled error on %s", request.path)
+        return error("Something went wrong. Please try again.", "server_error", 500)
 
     return app
 

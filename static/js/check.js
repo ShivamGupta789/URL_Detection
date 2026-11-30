@@ -66,32 +66,38 @@ function drawModels(data) {
   const box = $("#models");
   box.replaceChildren();
   const rows = [...data.models.map((m) => ({ ...m, help: MODEL_HELP[m.name] })),
-    { name: "avg", label: "Average (final score)", probability: data.model_probability, total: true,
-      help: "The app's score is the plain average of the three models." }];
+    { name: "avg", label: "Average (final score)", probability: data.model_probability, total: true, status: "ok",
+      help: `The app's score is the plain average of the ${data.aggregation.models_used.length} voting models.` }];
   for (const m of rows) {
-    const fill = el("div", { class: "fill", style: { width: pct(Math.max(m.probability, 0.004), 2) } });
-    const track = el("div", { class: "track-h" }, fill,
-      el("div", { class: "thr-line", style: { left: pct(THRESHOLD, 1) } }));
+    const ok = m.status === "ok";
     const [title, sub] = m.label.split(" (");
-    const row = el("div", { class: `hbar-row${m.total ? " total" : ""}` },
-      el("div", { class: "name" }, title, sub ? el("small", { text: sub.replace(")", "") }) : null),
+    const track = el("div", { class: "track-h" },
+      ok ? el("div", { class: "fill", style: { width: pct(Math.max(m.probability, 0.004), 2) } }) : null,
+      el("div", { class: "thr-line", style: { left: pct(THRESHOLD, 1) } }));
+    const row = el("div", { class: `hbar-row${m.total ? " total" : ""}${ok ? "" : " failed"}${m.voting === false ? " nonvoting" : ""}` },
+      el("div", { class: "name" }, title,
+        el("small", { text: m.voting === false ? "shown only, doesn't vote" : sub ? sub.replace(")", "") : "" })),
       track,
-      el("div", { class: "val", text: pct(m.probability) }));
-    hover(row, title, [
+      el("div", { class: "val", text: ok ? pct(m.probability) : m.status === "unavailable" ? "offline" : "failed" }));
+    hover(row, title, ok ? [
       [m.total ? "var(--text)" : "var(--s1)", "phishing probability", pct(m.probability, 1)],
+      m.ms != null ? [null, "inference time", `${m.ms.toFixed(1)} ms`] : null,
       [null, m.probability >= THRESHOLD ? "above the phishing line" : "below the phishing line", null],
       [null, m.help, null],
-    ]);
+    ].filter(Boolean) : [[null, m.error || "This model didn't answer.", null]]);
     box.append(row);
   }
   const axis = $("#models-axis");
   axis.replaceChildren(...[0, 0.25, 0.5, 0.75, 1].map((t) => el("span", { style: { left: pct(t) }, text: pct(t) })));
 
-  $("#models-note").textContent = data.allowlisted
+  const failed = data.aggregation.models_failed;
+  $("#models-note").textContent = (failed.length
+    ? `${failed.length} model${failed.length > 1 ? "s" : ""} didn't answer, so the score is the average of the other ${data.aggregation.models_used.length}. The threshold was tuned for all 3, so treat this result with extra care. `
+    : "") + (data.allowlisted
     ? `Average ${pct(data.model_probability)}, but ${data.domain} is a well-known site, which overrides the models (final risk 0%).`
     : data.flagged_by_rule
       ? `Average ${pct(data.probability)} is below the dashed phishing line, but the look-alike rule flags it anyway.`
-      : `Dashed line = phishing threshold (${pct(THRESHOLD)}), tuned on validation data for the best F1 score.`;
+      : `Dashed line = phishing threshold (${pct(THRESHOLD)}), tuned on validation data for the best F1 score.`);
 }
 
 /* ------------------------------------------------------------- result */
@@ -114,7 +120,7 @@ function show(data) {
 
   $("#risk-sub").textContent = data.allowlisted
     ? "Well-known domain: the allowlist sets the risk to 0%."
-    : `Average of ${data.models.length} models. Flagged as phishing from ${pct(THRESHOLD)}.`;
+    : `Average of ${data.aggregation.models_used.length} models. Flagged as phishing from ${pct(THRESHOLD)}.`;
   drawGauge(data.probability, data.verdict);
   drawModels(data);
 

@@ -52,27 +52,58 @@ Settings (environment variables): `MODEL_DIR` (default `artifacts/`), `HOST`, `P
 
 ## API
 
-`POST /predict` with `{"url": "paypal-secure-login.verify-account.xyz/signin"}`:
+`POST /api/analyze` with `{"url": "paypal-secure-login.verify-account.xyz/signin"}` returns every
+stage of the analysis:
 ```json
 {
-  "verdict": "phishing",              // safe | suspicious | phishing
-  "is_phishing": true,
-  "probability": 0.993,               // final risk (0 for well-known domains)
+  "schema_version": 1,
+  "verdict": "phishing",              // safe | suspicious ("Be careful") | phishing
+  "probability": 0.993,               // final score (0 for well-known domains)
+  "model_probability": 0.993,         // the models' average before the allowlist
   "threshold": 0.36,
-  "allowlisted": false,
-  "models": [{"name": "logreg_char", "label": "...", "probability": 1.0}, ...],
-  "reasons": [{"level": "high", "text": "“paypal” is part of the domain ..."}, ...]
+  "models": [{"name": "logreg_char", "label": "...", "voting": true,
+              "status": "ok", "probability": 1.0, "ms": 0.4}, ...],
+  "aggregation": {"method": "soft_vote", "score": 0.993, "models_used": [...], "models_failed": [],
+                  "degraded": false, "agreement": {"phishing": 3, "total": 3, ...},
+                  "allowlist_override": false, "rule_override": false},
+  "reasons": [{"level": "high", "text": "“paypal” is part of the domain ..."}, ...],
+  "parts": [{"type": "domain", "text": "verify-account"}, ...],
+  "timing": {"total_ms": 1.4, "models_ms": 1.1}
 }
 ```
+`POST /predict` is the original endpoint and returns the same fields without `schema_version`
+and `timing`.
+
+**Models fail independently.** Each model is loaded, warmed up and run on its own, with its
+real inference time. `status` is `ok`, `error` (failed on this link) or `unavailable` (couldn't
+be loaded at startup). If one model fails, the score is the average of the others and
+`degraded` is `true` (the threshold was tuned for all three, so such a verdict is less
+reliable). With fewer than two working models there is no verdict: `503` with
+`{"code": "models_unavailable"}`. If none of the ensemble models load, the app doesn't start.
+A recovered `artifacts/random_forest.joblib` is loaded automatically and shown with
+`"voting": false`: it can't change the verdict until the ensemble is changed on purpose.
+
+`agreement` counts how many models lean "phishing" on their own (each at 0.5). It is for
+display only; the verdict comes from the average.
+
 Before scoring, the input is put in a standard form (`checked` in the response): no trailing
 `.`/`?`/`#`, no default port, non-ASCII path characters percent-encoded, so different spellings of
-the same address get the same score. Bad input (non-web schemes like `mailto:`, unknown domain
-endings, invisible characters, more than 2,048 characters, …) returns `400` with `{"error": "..."}`.
+the same address get the same score.
+
+**Errors** are always `{"error": "<message safe to show>", "code": "..."}`:
+`invalid_url` (400: non-web schemes like `mailto:`, unknown domain endings, invisible
+characters, more than 2,048 characters, …), `bad_request` (400), `not_found` (404),
+`method_not_allowed` (405), `too_large` (413), `rate_limited` (429), `models_unavailable` (503),
+`server_error` (500). Server paths and stack traces only go to the server log, and the log
+records only the domain of a checked link, never the full link.
 
 Other endpoints:
 - `POST /api/anatomy {"url"}`: the link split into parts (scheme, subdomain, domain, suffix, port, path, query, fragment)
-- `POST /api/dns {"url"}`: real DNS lookup of the link's host name (IPv4/IPv6 addresses, time taken)
-- `GET /health`: loaded models and their test metrics
+- `POST /api/dns {"url"}`: real DNS lookup of the link's host name (IPv4/IPv6 addresses) plus a
+  hop-by-hop trace (root → TLD → the domain's nameservers, with server names, TTLs and times).
+  Results are cached for 5 minutes (`cached`, `cached_age_s`), and each client may start 20
+  new lookups per minute.
+- `GET /health`: model status (`ok`, or `degraded` if an ensemble model isn't loaded) and test metrics
 
 A **look-alike rule** also flags domains made to imitate a brand (`g00gle.com`, `paypa1.com`,
 `rnicrosoft.com`, `googel.com`, mixed Cyrillic/Latin letters) even when the models score them low;
@@ -91,8 +122,16 @@ python -m pytest -q
 ## Project layout
 
 ```
-main.py               Flask app: pages, API, error handling, DNS lookup
-detector.py           loads the models, scores URLs, warning signs, link anatomy
+main.py               Flask app: pages, API, error handling, DNS endpoint
+detector.py           PhishingDetector: ties the stages below together
+phishguard/
+  preprocess.py       stage 1: validate and standardize the input
+  models.py           stage 4: load and run each model in isolation, with timing and status
+  aggregate.py        stage 5: soft vote with the threshold from ensemble.json
+  rules.py            warning signs and the look-alike rule
+  anatomy.py          URL parts
+  limits.py           DNS result cache and per-client rate limit
+dns_trace.py          hop-by-hop DNS trace (root -> TLD -> nameservers)
 allowlist_extra.txt   extra official domains treated as legit
 templates/            base.html + index (checker), insights, learn
 static/css/app.css    all styles (dark theme, responsive)
