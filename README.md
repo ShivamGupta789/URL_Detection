@@ -105,6 +105,18 @@ Other endpoints:
   new lookups per minute.
 - `GET /health`: model status (`ok`, or `degraded` if an ensemble model isn't loaded) and test metrics
 
+**Explanations** (`explanations` in `/api/analyze`, not in `/predict`) are computed from the
+models themselves:
+
+| Model | Method | What it returns |
+|---|---|---|
+| Logistic Regression | **exact**: TF-IDF weight × coefficient of every character n-gram | the n-grams that pushed the score up / down, a per-character heat map; they add up to the model's logit |
+| LightGBM | **exact**: LightGBM's built-in TreeSHAP (`pred_contrib`) | all 41 feature values with their contribution; they add up to the raw score |
+| Character CNN | **approximate**: occlusion (hide each character, re-run the model) | the change in log-odds per character; these don't add up to the score |
+
+Contributions are in log-odds (positive = towards phishing). The tests check that the exact
+ones reproduce each model's score, so an explanation can't drift away from the prediction.
+
 A **look-alike rule** also flags domains made to imitate a brand (`g00gle.com`, `paypa1.com`,
 `rnicrosoft.com`, `googel.com`, mixed Cyrillic/Latin letters) even when the models score them low;
 `flagged_by_rule` is then `true`.
@@ -130,6 +142,7 @@ phishguard/
   aggregate.py        stage 5: soft vote with the threshold from ensemble.json
   rules.py            warning signs and the look-alike rule
   anatomy.py          URL parts
+  explain.py          per-model contributions (exact for LogReg/LightGBM, occlusion for the CNN)
   limits.py           DNS result cache and per-client rate limit
 dns_trace.py          hop-by-hop DNS trace (root -> TLD -> nameservers)
 allowlist_extra.txt   extra official domains treated as legit

@@ -134,9 +134,14 @@ def create_app(detector: PhishingDetector | None = None) -> Flask:
         """Every stage of the analysis in one response (see README.md for the format)."""
         start = time.perf_counter()
         result = analyse(url_from_json())
-        return jsonify(schema_version=API_SCHEMA_VERSION, **result,
-                       timing={"total_ms": round((time.perf_counter() - start) * 1000, 2),
-                               "models_ms": round(sum(m["ms"] or 0 for m in result["models"]), 2)})
+        predicted = time.perf_counter()
+        explanations = detector.explain(result["checked"])
+        done = time.perf_counter()
+        return jsonify(schema_version=API_SCHEMA_VERSION, **result, explanations=explanations,
+                       timing={"total_ms": round((done - start) * 1000, 2),
+                               "prediction_ms": round((predicted - start) * 1000, 2),
+                               "models_ms": round(sum(m["ms"] or 0 for m in result["models"]), 2),
+                               "explanations_ms": round((done - predicted) * 1000, 2)})
 
     @app.post("/api/anatomy")
     def anatomy():

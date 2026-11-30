@@ -10,7 +10,7 @@ Final decision (same as training/compare_models.py, "final+allowlist"):
 The work is split over the phishguard/ package, one module per stage:
     preprocess  input validation        models     loading + running each model
     aggregate   combining the scores    rules      warning signs
-    anatomy     URL parts
+    anatomy     URL parts               explain    per-model contributions (XAI)
 This class ties them together and keeps the interface the app and tests use.
 """
 import importlib
@@ -20,6 +20,7 @@ import sys
 from pathlib import Path
 
 from phishguard import anatomy as _anatomy
+from phishguard import explain as _explain
 from phishguard import preprocess, rules
 from phishguard.aggregate import ModelsUnavailable, soft_vote
 from phishguard.models import MODEL_INFO, ModelRegistry
@@ -128,6 +129,11 @@ class PhishingDetector:
         }
 
     # ------------------------------------------------------------ explanation
+    def explain(self, url) -> dict:
+        """What each model saw and what pushed its score (see phishguard.explain). Never raises
+        for a model failure; each model's explanation has its own status."""
+        return _explain.explain(self.registry, self.clean(url))
+
     def reasons(self, url, allowlisted=False) -> list:
         """Human-readable warning signs, most serious first. level: high | medium | info."""
         return rules.reasons(url, self.uf, self.brands, allowlisted)
