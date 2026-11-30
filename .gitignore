@@ -39,3 +39,6 @@ artifacts/char_cnn.pt
 
 # local editor / Claude Code settings (contain machine paths)
 .claude/
+
+# Phase 5 export from Colab (data, not code)
+validation_export.zip
