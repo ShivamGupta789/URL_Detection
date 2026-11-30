@@ -23,7 +23,12 @@ python train_random_forest.py
 python train_char_cnn.py --epochs 4
 python compare_models.py             # or: --models logreg_char lightgbm
 python export_predictions.py         # every model's val/test/external probabilities + labels
+python evaluate_ensembles.py outputs/validation_export.zip   # Phase 5 ensemble comparison (read-only)
 ```
+`evaluate_ensembles.py` compares hard voting, soft voting, calibrated soft voting and stacking for the
+3- and 4-model sets. Everything is fitted on validation only (val numbers are out-of-fold, grouped by
+domain); test and external are scored once. It writes a report to `outputs/ensemble_evaluation/` and
+never changes `artifacts/`.
 Each `train_*.py` is independent: rerun one with different settings (see `--help`), then
 rerun `compare_models.py`. Every model is trained and tested on the same rows from
 `data/splits.pkl`.
