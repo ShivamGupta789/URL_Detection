@@ -37,7 +37,7 @@ artifacts/random_forest.joblib
 artifacts/char_cnn.pt
 .pytest_cache/
 
-# local editor / Claude Code settings (contain machine paths)
+# local editor / tool settings (contain machine paths)
 .claude/
 
 # Phase 5 export from Colab (data, not code)
