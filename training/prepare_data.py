@@ -3,6 +3,11 @@ Step 1: download the datasets, label, clean, and split by domain.
 
     python prepare_data.py                    # full data
     python prepare_data.py --sample-frac 0.05 # quick dry run on 5%
+    python prepare_data.py --tranco-date 2026-11-28   # rebuild an earlier split exactly
+
+The Tranco ranking changes every day, and it decides part of the legit rows, the allowlist
+and therefore which domain lands in which split. Without --tranco-date the latest list is
+used; data/tranco_list.json records which one, so a split can be rebuilt later.
 
 Writes data/splits.pkl, which every train_*.py script reads, so all models are
 trained and tested on exactly the same rows. Also writes data/allowlist.txt
@@ -14,6 +19,7 @@ TRAIN split only. Val, test and external stay 100% real data.
 Labels everywhere: 1 = phishing, 0 = legit.
 """
 import argparse
+import json
 import os
 import random
 import string
@@ -53,9 +59,36 @@ def kaggle_csv(dataset, filename):
     return os.path.join(kagglehub.dataset_download(dataset), filename)
 
 
+TRANCO_DATE = None          # set from --tranco-date in main()
+TRANCO_API = "https://tranco-list.eu/api/lists/date/{date}"
+
+
+def tranco_path():
+    """The Tranco top-1M CSV: the latest list, or the archived daily list of TRANCO_DATE."""
+    if not TRANCO_DATE:
+        path = download_and_unzip(TRANCO_ZIP_URL, "tranco.zip", "top-1m.csv")
+        info = {"list": "latest", "url": TRANCO_ZIP_URL}
+    else:
+        folder = DATA_DIR / f"tranco_{TRANCO_DATE}"
+        path = folder / "top-1m.csv"
+        meta = folder / "list.json"
+        if not path.exists():
+            folder.mkdir(parents=True, exist_ok=True)
+            with urllib.request.urlopen(TRANCO_API.format(date=TRANCO_DATE), timeout=30) as r:
+                found = json.load(r)
+            if not found.get("available"):
+                raise SystemExit(f"Tranco has no list for {TRANCO_DATE}: {found}")
+            print(f"downloading Tranco list {found['list_id']} ({TRANCO_DATE})")
+            urllib.request.urlretrieve(found["download"], path)
+            meta.write_text(json.dumps({"date": TRANCO_DATE, "list_id": found["list_id"],
+                                        "url": found["download"]}))
+        info = {"list": "archived", **json.loads(meta.read_text())}
+    (DATA_DIR / "tranco_list.json").write_text(json.dumps(info))
+    return path
+
+
 def load_tranco(n):
-    path = download_and_unzip(TRANCO_ZIP_URL, "tranco.zip", "top-1m.csv")
-    return pd.read_csv(path, header=None, names=["rank", "domain"], nrows=n)["domain"].astype(str).str.lower()
+    return pd.read_csv(tranco_path(), header=None, names=["rank", "domain"], nrows=n)["domain"].astype(str).str.lower()
 
 
 def build_allowlist(n):
@@ -204,7 +237,11 @@ def main():
     ap.add_argument("--n-allowlist", type=int, default=10_000, help="top Tranco domains for the allowlist")
     ap.add_argument("--n-synthetic", type=int, default=40_000,
                     help="synthetic legit login/account pages to add to train (0 = none)")
+    ap.add_argument("--tranco-date", default=None, metavar="YYYY-MM-DD",
+                    help="use Tranco's archived list of this day instead of the latest one")
     args = ap.parse_args()
+    global TRANCO_DATE
+    TRANCO_DATE = args.tranco_date
 
     raw, external = load_sources(args.n_tranco)
     if args.sample_frac:

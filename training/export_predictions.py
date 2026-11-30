@@ -41,7 +41,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from common import (ALLOWLIST_FILE, ARTIFACTS_DIR, BASE, EVAL_SPLITS, PRED_DIR, SANITY, SEED, SPLITS_FILE,
+from common import (ALLOWLIST_FILE, ARTIFACTS_DIR, BASE, DATA_DIR, EVAL_SPLITS, PRED_DIR, SANITY, SEED, SPLITS_FILE,
                     load_splits, metric_row)
 from url_features import is_allowlisted, registered_domain
 
@@ -123,11 +123,23 @@ def domain_checks(splits, dom) -> dict:
 
 
 def alignment_check(name, out_by_split) -> dict:
-    """Compare metrics recomputed from the export with those saved when the model was trained."""
+    """Compare metrics recomputed from the export with those saved when the model was trained:
+    outputs/predictions/<model>.json if this session trained it, otherwise the per-model test /
+    external metrics in artifacts/metadata.json (threshold 0.5). A different split, or rows out of
+    order, can't reproduce them."""
     info = PRED_DIR / f"{name}.json"
-    if not info.exists():
+    meta = ARTIFACTS_DIR / "metadata.json"
+    if info.exists():
+        saved = json.loads(info.read_text())["metrics"]
+    elif meta.exists():
+        m = json.loads(meta.read_text()).get("metrics", {})
+        saved = {k: m[k][name] for k in ("test", "external") if name in m.get(k, {})}
+        saved = {k: {key: v[key] for key in ("accuracy", "precision", "recall", "f1", "roc_auc")}
+                 for k, v in saved.items()}
+    else:
         return {"status": "no training metrics to compare with"}
-    saved = json.loads(info.read_text())["metrics"]
+    if not saved:
+        return {"status": "no training metrics to compare with"}
     diffs = {}
     for k, out in out_by_split.items():
         if k in saved:
@@ -237,6 +249,9 @@ def main():
         if (ARTIFACTS_DIR / f).exists():
             shutil.copy(ARTIFACTS_DIR / f, OUT_DIR / f)
 
+    tranco = DATA_DIR / "tranco_list.json"            # which Tranco list built this split
+    if tranco.exists():
+        manifest["tranco_list"] = json.loads(tranco.read_text())
     rf = ARTIFACTS_DIR / "random_forest.joblib"
     manifest["random_forest_artifact"] = rf.exists()
     for f in sorted(OUT_DIR.iterdir()):
@@ -257,6 +272,10 @@ def main():
               f"{s['allowlisted']:,} allowlisted)")
     print("  domain overlap:", checks["domain_overlap"], "->", "OK" if checks["grouping_ok"] else "SPLIT LEAK")
     print("  row alignment:", {m: a["status"] for m, a in manifest["alignment"].items()})
+    if any(a["status"] == "MISMATCH" for a in manifest["alignment"].values()):
+        print("  -> MISMATCH: these rows are not the split the models were evaluated on. Don't use this export.")
+    if "tranco_list" in manifest:
+        print("  tranco list:", manifest["tranco_list"])
     print("  random_forest.joblib:", "INCLUDED (original artifact)" if rf.exists() else "NOT FOUND in this session")
     if "random_forest" in probs and not rf.exists():
         print("  (Random Forest predictions are included, so the 4-model comparison is possible, but the app "

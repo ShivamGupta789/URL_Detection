@@ -181,6 +181,9 @@ def main():
         "ensemble": ensemble,
         "rows": {k: len(v) for k, v in splits.items()},
         "synthetic_train_rows": int((splits["train"]["source"] == "synthetic_legit").sum()),
+        # which Tranco list built the split (prepare_data.py --tranco-date rebuilds it)
+        "tranco_list": (json.loads((BASE / "data" / "tranco_list.json").read_text())
+                        if (BASE / "data" / "tranco_list.json").exists() else None),
         "metrics": {split: table[table.split == split].set_index("model").drop(columns="split").to_dict("index")
                     for split in ("test", "external")},
         "sanity_correct": sanity_correct,
