@@ -22,6 +22,7 @@ python train_lightgbm.py
 python train_random_forest.py
 python train_char_cnn.py --epochs 4
 python compare_models.py             # or: --models logreg_char lightgbm
+python export_predictions.py         # every model's val/test/external probabilities + labels
 ```
 Each `train_*.py` is independent: rerun one with different settings (see `--help`), then
 rerun `compare_models.py`. Every model is trained and tested on the same rows from
