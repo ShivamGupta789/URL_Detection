@@ -6,6 +6,8 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const SVG_NS = "http://www.w3.org/2000/svg";
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
+// Data the server rendered into the page as JSON (never executed, so inline scripts stay disabled).
+function pageData() { const n = document.getElementById("page-data"); return n ? JSON.parse(n.textContent) : null; }
 
 function el(tag, attrs = {}, ...children) {
   const e = document.createElement(tag);

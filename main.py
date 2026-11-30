@@ -2,7 +2,7 @@
 Flask web app for the phishing URL detector.
 
     python main.py                         # http://127.0.0.1:8000
-    gunicorn -w 2 -b 0.0.0.0:8000 "main:create_app()"
+    gunicorn -w 2 -b 0.0.0.0:8000 main:app         # also the entry point on Vercel
 
 Pages:  /  (checker)   /insights  (model accuracy charts)   /dashboard  (evaluation + live timings)
         /learn  (URL parts + DNS demo)
@@ -30,6 +30,19 @@ from phishguard.limits import RateLimiter, TTLCache
 from phishguard.telemetry import Telemetry
 
 BASE_DIR = Path(__file__).resolve().parent
+# Static files live in public/static: Vercel serves public/ from its CDN, and Flask serves the
+# same folder at /static when running locally, with gunicorn or in Docker.
+STATIC_DIR = BASE_DIR / "public" / "static"
+# Inline scripts are not allowed: page data is passed as <script type="application/json">.
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+       "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'")
+SECURITY_HEADERS = {
+    "Content-Security-Policy": CSP,
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",          # a checked link can be in the page address
+    "X-Frame-Options": "SAMEORIGIN",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+}
 REPORT_DIR = BASE_DIR / "reports"
 EVALUATION_FILE = REPORT_DIR / "evaluation.json"   # written by training/evaluate_ensembles.py --publish
 DNS_TIMEOUT = 3.0
@@ -69,7 +82,7 @@ def trace(host: str) -> dict:
 
 def create_app(detector: PhishingDetector | None = None) -> Flask:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
-    app = Flask(__name__)
+    app = Flask(__name__, static_folder=STATIC_DIR, static_url_path="/static")
     app.config["MAX_CONTENT_LENGTH"] = 16 * 1024       # requests only carry one URL
     app.json.sort_keys = False
     # Load the models once at startup (never per request). A model that fails to load is
@@ -101,6 +114,8 @@ def create_app(detector: PhishingDetector | None = None) -> Flask:
 
     @app.after_request
     def log_request(response):
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
         if request.path.startswith(("/api/", "/predict")):
             # Only the registered domain is logged, never the full link: links can carry
             # personal data (tokens, e-mail addresses) in their path or query.
@@ -236,6 +251,10 @@ def create_app(detector: PhishingDetector | None = None) -> Flask:
     return app
 
 
+# The WSGI entry point: gunicorn ("main:app") and Vercel look for a module-level `app`.
+# The models are loaded once, here, when the module is first imported.
+app = create_app()
+
 if __name__ == "__main__":
-    create_app().run(host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", "8000")),
-                     debug=os.getenv("FLASK_DEBUG") == "1")
+    app.run(host=os.getenv("HOST", "127.0.0.1"), port=int(os.getenv("PORT", "8000")),
+            debug=os.getenv("FLASK_DEBUG") == "1")

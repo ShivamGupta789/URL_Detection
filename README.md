@@ -118,10 +118,16 @@ pip install -r requirements.txt
 python main.py                      # http://127.0.0.1:8000
 ```
 
-**Production:** `gunicorn -w 2 -b 0.0.0.0:8000 "main:create_app()"`, or with Docker:
+**Production:** `gunicorn -w 2 -b 0.0.0.0:8000 main:app`, or with Docker:
 ```bash
 docker build -t phishguard . && docker run -p 8000:8000 phishguard
 ```
+
+**Vercel:** import the GitHub repository in Vercel (no build settings needed). Vercel finds the
+Flask `app` in `main.py`, installs `requirements.txt` on Python 3.12 (`.python-version`), and serves
+`public/` from its CDN; `vercel.json` keeps tests, training and docs out of the function. On a
+serverless platform each instance keeps its own live timings and DNS rate limit, and the first
+request after a pause takes a few seconds while the models load.
 
 Settings (environment variables): `MODEL_DIR` (default `artifacts/`), `HOST`, `PORT`,
 `FLASK_DEBUG=1` for development only. Library versions in `requirements.txt` must match
@@ -212,7 +218,7 @@ the DNS trace, the API and error codes, privacy of logs and metrics, and the eva
 ## Project layout
 
 ```
-main.py               Flask app: pages, API, errors, DNS endpoint, live metrics
+main.py               Flask app (`app`): pages, API, errors, security headers, DNS, live metrics
 detector.py           PhishingDetector: ties the stages together
 phishguard/
   preprocess.py       input validation and normalisation
@@ -226,7 +232,8 @@ phishguard/
   telemetry.py        in-memory timings for the dashboard
 dns_trace.py          hop-by-hop DNS trace
 allowlist_extra.txt   extra official domains treated as safe
-templates/, static/   pages, styles and plain-JavaScript charts
+templates/            pages (Jinja)
+public/static/        styles and plain-JavaScript charts (served by Flask locally, by the CDN on Vercel)
 artifacts/            trained models + url_features.py (from Colab)
 reports/              evaluation.json (dashboard data), evaluation.md, comparison.md
 training/             data preparation, training, export and evaluation scripts (Colab)

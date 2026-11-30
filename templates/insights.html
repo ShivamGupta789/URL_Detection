@@ -113,7 +113,7 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script>window.REPORT = {{ {"models": report.models, "rows": info.rows, "threshold": info.threshold,
-  "n_models": info.models|length, "importance": importance, "sanity": sanity.rows} | tojson }};</script>
+<script type="application/json" id="page-data">{{ {"models": report.models, "rows": info.rows, "threshold": info.threshold,
+  "n_models": info.models|length, "importance": importance, "sanity": sanity.rows} | tojson }}</script>
 <script src="{{ url_for('static', filename='js/insights.js') }}"></script>
 {% endblock %}

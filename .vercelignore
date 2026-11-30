@@ -1,0 +1,9 @@
+# Not needed to build or run the app on Vercel
+.venv
+.claude
+.pytest_cache
+__pycache__
+*.zip
+training/data
+training/outputs
+training/artifacts

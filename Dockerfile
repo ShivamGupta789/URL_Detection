@@ -11,9 +11,9 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY main.py detector.py dns_trace.py allowlist_extra.txt ./
 COPY phishguard/ phishguard/
 COPY templates/ templates/
-COPY static/ static/
+COPY public/ public/
 COPY artifacts/ artifacts/
 COPY reports/evaluation.json reports/
 
 EXPOSE 8000
-CMD ["gunicorn", "-w", "2", "-b", "0.0.0.0:8000", "--access-logfile", "-", "main:create_app()"]
+CMD ["gunicorn", "-w", "2", "-b", "0.0.0.0:8000", "--access-logfile", "-", "main:app"]

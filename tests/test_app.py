@@ -410,3 +410,31 @@ def test_dashboard_without_evaluation_still_works(detector, monkeypatch, tmp_pat
     c = main.create_app(detector).test_client()
     assert b"No evaluation on this server" in c.get("/dashboard").data
     assert c.get("/api/evaluation").get_json()["code"] == "not_found"
+
+
+# ---------------------------------------------------------------- deployment
+def test_security_headers_on_pages_and_api(client):
+    for r in (client.get("/"), client.post("/api/analyze", json={"url": "github.com"})):
+        csp = r.headers["Content-Security-Policy"]
+        assert "script-src 'self'" in csp and "'unsafe-inline'" not in csp.split("script-src")[1].split(";")[0]
+        assert r.headers["X-Content-Type-Options"] == "nosniff"
+        assert r.headers["Referrer-Policy"] == "no-referrer"
+
+
+@pytest.mark.parametrize("path", ["/", "/insights", "/dashboard", "/learn"])
+def test_pages_have_no_inline_scripts(client, path):
+    """The CSP forbids inline scripts, so page data must be non-executing JSON."""
+    import re
+    html = client.get(path).get_data(as_text=True)
+    for tag in re.findall(r"<script\b[^>]*>", html):
+        assert "src=" in tag or 'type="application/json"' in tag, tag
+
+
+def test_static_files_come_from_public():
+    import main
+    assert main.STATIC_DIR == ROOT / "public" / "static" and (main.STATIC_DIR / "js" / "common.js").exists()
+
+
+def test_module_level_app_for_gunicorn_and_vercel():
+    import main
+    assert main.app.name == "main" and "/api/analyze" in {r.rule for r in main.app.url_map.iter_rules()}

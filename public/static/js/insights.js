@@ -1,7 +1,7 @@
 /* Model insights page: charts drawn as inline SVG from metadata.json metrics. */
 "use strict";
 
-const { models: MODELS, rows: ROWS, threshold: THR, n_models: N, importance: IMPORTANCE, sanity: SANITY } = window.REPORT;
+const { models: MODELS, rows: ROWS, threshold: THR, n_models: N, importance: IMPORTANCE, sanity: SANITY } = pageData();
 const SERIES = [
   { key: "internal", label: "Internal test", color: "var(--s1)" },
   { key: "external", label: "External dataset", color: "var(--s2)" },

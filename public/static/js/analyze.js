@@ -3,7 +3,8 @@
    nothing is simulated except the DNS steps explicitly tagged "illustration". */
 "use strict";
 
-const THRESHOLD = window.APP.threshold;
+const APP = pageData();
+const THRESHOLD = APP.threshold;
 const form = $("#form"), input = $("#url"), submit = $("#submit"), errorBox = $("#error");
 
 // Contribution colours: one diverging pair, used for every "why" chart on the page.
@@ -12,8 +13,8 @@ const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`;
 
 const MODEL_HELP = {
   logreg_char: { reads: "character n-grams", text: "Reads the link as overlapping short character chunks and weighs each one." },
-  lightgbm: { reads: `${window.APP.n_features} URL features`, text: `Gradient-boosted trees on ${window.APP.n_features} measured features: lengths, digits, brand words, TLD, ...` },
-  random_forest: { reads: `${window.APP.n_features} URL features`, text: `A forest of decision trees on the same ${window.APP.n_features} features as LightGBM.` },
+  lightgbm: { reads: `${APP.n_features} URL features`, text: `Gradient-boosted trees on ${APP.n_features} measured features: lengths, digits, brand words, TLD, ...` },
+  random_forest: { reads: `${APP.n_features} URL features`, text: `A forest of decision trees on the same ${APP.n_features} features as LightGBM.` },
   char_cnn: { reads: "character sequence", text: "A neural network that reads the raw characters, one position at a time." },
 };
 const shortName = (m) => m.label.split(" (")[0];

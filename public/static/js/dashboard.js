@@ -3,7 +3,7 @@
    Every number on this page comes from one of those two sources. */
 "use strict";
 
-const EV = window.EVALUATION;
+const EV = pageData();
 // Fixed colour per model, never per rank (validated for colour-vision deficiency on the dark surface).
 const COLOR = { logreg_char: "var(--s1)", lightgbm: "var(--s2)", char_cnn: "#9887ef", ensemble: "#00a888",
   random_forest: "#d28e05", app: "var(--text)" };

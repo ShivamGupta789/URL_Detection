@@ -42,3 +42,6 @@ artifacts/char_cnn.pt
 
 # Phase 5 export from Colab (data, not code)
 validation_export.zip
+
+# Vercel CLI link to the project (machine-specific)
+.vercel/

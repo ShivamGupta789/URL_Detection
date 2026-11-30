@@ -171,7 +171,7 @@
 </section>
 {% endblock %}
 {% block scripts %}
-<script>window.APP = {{ {"threshold": info.threshold, "n_features": info.n_features} | tojson }};</script>
+<script type="application/json" id="page-data">{{ {"threshold": info.threshold, "n_features": info.n_features} | tojson }}</script>
 <script src="{{ url_for('static', filename='js/dns.js') }}"></script>
 <script src="{{ url_for('static', filename='js/analyze.js') }}"></script>
 {% endblock %}

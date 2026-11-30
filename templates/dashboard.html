@@ -124,6 +124,6 @@
 </details>
 {% endblock %}
 {% block scripts %}
-<script>window.EVALUATION = {{ evaluation | tojson }};</script>
+<script type="application/json" id="page-data">{{ evaluation | tojson }}</script>
 <script src="{{ url_for('static', filename='js/dashboard.js') }}"></script>
 {% endblock %}

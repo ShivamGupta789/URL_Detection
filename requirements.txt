@@ -8,6 +8,7 @@ lightgbm==4.6.0
 numpy==2.4.6
 onnxruntime==1.32.0
 scikit-learn==1.6.1
+scipy==1.18.1          # used by scikit-learn; pinned so a deploy installs what the tests ran with
 tldextract==5.4.0
 
 # Hop-by-hop DNS trace on the "How links work" page
