@@ -21,17 +21,15 @@ from pathlib import Path
 
 from phishguard import anatomy as _anatomy
 from phishguard import explain as _explain
-from phishguard import preprocess, rules
+from phishguard import preprocess, rules, sanity
 from phishguard.aggregate import ModelsUnavailable, soft_vote
 from phishguard.models import MODEL_INFO, ModelRegistry
 from phishguard.preprocess import InvalidURL
-from phishguard.rules import EXTRA_BRANDS, brand_lookalike as _brand_lookalike  # noqa: F401
-from phishguard.rules import mixed_script_label as _mixed_script_label  # noqa: F401
+from phishguard.rules import EXTRA_BRANDS
 
 log = logging.getLogger(__name__)
 
 BASE_DIR = Path(__file__).resolve().parent
-MAX_URL_LEN = preprocess.MAX_URL_LEN
 MODEL_LABELS = {name: info["label"] for name, info in MODEL_INFO.items()}
 
 __all__ = ["PhishingDetector", "InvalidURL", "ModelsUnavailable", "MODEL_LABELS"]
@@ -64,6 +62,7 @@ class PhishingDetector:
             self.allowlist |= frozenset(l for l in lines if l)
         meta_file = self.model_dir / "metadata.json"
         self.metadata = json.loads(meta_file.read_text()) if meta_file.exists() else {}
+        self._sanity = None
 
         self.registry = ModelRegistry(self.model_dir, self.model_names, self.uf)
         log.info("loaded models %s (threshold %.2f, %d allowlisted domains)%s",
@@ -145,20 +144,42 @@ class PhishingDetector:
     # ------------------------------------------------------------------- info
     def info(self) -> dict:
         m = self.metadata.get("metrics", {})
-        pick = lambda split: {k: m.get(split, {}).get("final+allowlist", {}).get(k)
-                              for k in ("accuracy", "precision", "recall", "f1", "roc_auc")}
+        pick = lambda split, row: {k: m.get(split, {}).get(row, {}).get(k)
+                                   for k in ("accuracy", "precision", "recall", "f1", "roc_auc")}
         return {
             "models": [{"name": n, "label": MODEL_LABELS.get(n, n)} for n in self.model_names],
             "model_status": self.registry.status(),
             "threshold": self.threshold,
+            "n_features": len(self.uf.FEATURE_NAMES),
             "allowlist_size": len(self.allowlist),
             "trained_at": self.metadata.get("trained_at"),
             "rows": self.metadata.get("rows", {}),
             "synthetic_train_rows": self.metadata.get("synthetic_train_rows"),
-            "sanity_correct": self.metadata.get("sanity_correct", {}).get("final+allowlist"),
-            "sanity_total": 22,
-            "metrics": {"internal_test": pick("test"), "external_test": pick("external")},
+            # Models alone, and with the allowlist. The allowlist numbers are partly circular
+            # (Tranco domains are both the allowlist and legit test rows), so the models-only
+            # numbers are the headline. See training/evaluate_ensembles.py.
+            "metrics": {"internal_test": pick("test", "final"), "external_test": pick("external", "final")},
+            "metrics_with_allowlist": {"internal_test": pick("test", "final+allowlist"),
+                                       "external_test": pick("external", "final+allowlist")},
         }
+
+    def sanity_check(self) -> dict:
+        """The hand-picked links through the live app. Computed once: the models don't change
+        while the app runs."""
+        if self._sanity is None:
+            self._sanity = sanity.run(self)
+        return self._sanity
+
+    def feature_importance(self, top: int = 15) -> list:
+        """LightGBM's total split gain per feature, read from the loaded model (share of all gain)."""
+        model = self.registry.models.get("lightgbm")
+        if model is None:
+            return []
+        gain = dict(model.steps)["clf"].booster_.feature_importance("gain")
+        total = float(gain.sum()) or 1.0
+        rows = [{"name": n, "label": _explain.FEATURE_LABELS.get(n, n), "share": round(float(g) / total, 4)}
+                for n, g in zip(self.uf.FEATURE_NAMES, gain)]
+        return sorted(rows, key=lambda r: r["share"], reverse=True)[:top]
 
     def report(self) -> dict:
         """Per-model test metrics from training (metadata.json), for the insights page."""

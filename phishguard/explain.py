@@ -105,6 +105,7 @@ def explain_logreg(pipeline, url: str, top: int = 8) -> dict:
         "method_text": "Exact: TF-IDF weight × model coefficient for every character n-gram, in log-odds.",
         "input": norm,
         "ngram_range": [lo, hi],
+        "hashed_columns": int(n),
         "ngrams_total": len(grams),
         "ngrams_distinct": len(counts),
         "intercept": round(intercept, 4),

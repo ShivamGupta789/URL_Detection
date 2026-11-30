@@ -6,7 +6,7 @@ models trained in [`training/`](training/README.md).
 | Page | What it shows |
 |---|---|
 | `/` Analyse a link | the whole analysis in six stages: input → DNS lookup (animated; live steps vs illustrations) → what each model reads → each model's score, time and status with its explanation → how the scores are combined → security report (verdict, ensemble score, warning signs, what to do, link anatomy, recent checks) |
-| `/insights` Model insights | accuracy tiles, model-by-model comparison (F1 / accuracy / precision / recall / ROC-AUC), what each step adds, data split, training figures |
+| `/insights` Model insights | accuracy tiles (models alone and with the allowlist), model-by-model comparison (F1 / accuracy / precision / recall / ROC-AUC), what each step adds, data split, LightGBM feature importance read from the loaded model, the 22 hand-picked links run live through the app, ROC and confusion-matrix figures from training |
 | `/learn` How links work | interactive breakdown of a link's parts, and an animated DNS lookup (name → IP) that ends with a real lookup |
 
 | Model | Looks at |
@@ -23,12 +23,17 @@ hdfcbank.com, are listed in `allowlist_extra.txt` (one domain per line; edit to 
 The page also lists **warning signs** found in the link
 (look-alike brand names, IP addresses, risky TLDs, link shorteners, …).
 
-Results on sites never seen in training (`reports/comparison.md`):
+Results on sites never seen in training (`reports/comparison.md`), models alone:
 
 | | Accuracy | Precision | Recall | F1 | ROC-AUC |
 |---|---|---|---|---|---|
-| Internal test | 95.1% | 0.953 | 0.885 | 0.918 | 0.983 |
-| External dataset | 77.3% | 0.878 | 0.663 | 0.755 | 0.918 |
+| Internal test | 0.9485 | 0.9416 | 0.8875 | 0.9137 | 0.9811 |
+| External dataset | 0.7365 | 0.8014 | 0.6670 | 0.7280 | 0.8659 |
+
+With the allowlist, training reported F1 0.9177 internal and 0.7551 external. Those numbers are
+flattered: the allowlist and part of the legit test links both come from the Tranco ranking, so
+on those links the allowlist can't be wrong. `training/evaluate_ensembles.py` reports them with
+and without those links.
 
 ## Run it
 
@@ -144,13 +149,14 @@ phishguard/
   anatomy.py          URL parts
   explain.py          per-model contributions (exact for LogReg/LightGBM, occlusion for the CNN)
   limits.py           DNS result cache and per-client rate limit
+  sanity.py           the 22 hand-picked links, checked live for /insights
 dns_trace.py          hop-by-hop DNS trace (root -> TLD -> nameservers)
 allowlist_extra.txt   extra official domains treated as legit
 templates/            base.html + index (analysis), insights, learn, _dns_stage (shared DNS animation)
 static/css/app.css    all styles (dark theme, responsive)
 static/js/            common.js (helpers), analyze.js (analysis page), dns.js (DNS animation), insights.js (charts), learn.js
 artifacts/            trained models + url_features.py (from Colab)
-reports/              training figures shown on /insights
+reports/              training results: comparison table, ROC and confusion-matrix figures
 training/             scripts to retrain the models on Colab
 tests/                pytest tests
 ```

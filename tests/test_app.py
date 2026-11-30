@@ -224,6 +224,7 @@ def test_static_assets(client, asset):
 def test_report_images(client):
     assert client.get("/reports/roc_curves.png").content_type == "image/png"
     assert client.get("/reports/comparison.csv").status_code == 404      # only whitelisted images
+    assert client.get("/reports/lightgbm_feature_importance.png").status_code == 404   # now drawn live
     assert client.get("/reports/..%2Fmain.py").status_code == 404
 
 
@@ -335,3 +336,30 @@ def test_rule_flag_field(detector):
     r = detector.predict("g90gle.com")
     assert r["flagged_by_rule"] and r["probability"] < r["threshold"]
     assert not detector.predict("paypal-secure-login.verify-account.xyz/signin")["flagged_by_rule"]
+
+
+def test_insights_is_live(client, detector):
+    """The insights page shows the loaded model's feature importance and a sanity check run by this
+    server, not pictures or numbers copied from training."""
+    html = client.get("/insights").data.decode()
+    s = detector.sanity_check()
+    assert f"{s['correct']}/{s['total']}" in html and '"importance"' in html
+    imp = detector.feature_importance()
+    assert imp and abs(sum(f["share"] for f in detector.feature_importance(top=99)) - 1) < 1e-3
+    assert {f["name"] for f in imp} <= set(detector.uf.FEATURE_NAMES)
+
+
+def test_sanity_list_matches_training():
+    """phishguard/sanity.py must hold exactly the links training/common.py scored."""
+    import ast
+    from phishguard.sanity import SANITY
+    tree = ast.parse((ROOT / "training" / "common.py").read_text())
+    node = next(n for n in tree.body if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "SANITY")
+    assert ast.literal_eval(node.value) == SANITY
+
+
+def test_sanity_check_uses_the_live_app(detector):
+    s = detector.sanity_check()
+    assert s["total"] == 22 and len(s["rows"]) == 22
+    for r in s["rows"]:
+        assert r["verdict"] == detector.predict(r["url"])["verdict"]

@@ -11,9 +11,9 @@ const TOWARD = { phish: [231, 102, 36], legit: [51, 140, 237] };    // --s2 / --
 const rgba = ([r, g, b], a) => `rgba(${r},${g},${b},${a})`;
 
 const MODEL_HELP = {
-  logreg_char: { reads: "character n-grams", text: "Reads the link as overlapping 3 to 5 character chunks and weighs each one." },
-  lightgbm: { reads: "41 URL features", text: "Gradient-boosted trees on 41 measured features: lengths, digits, brand words, TLD, ..." },
-  random_forest: { reads: "41 URL features", text: "A forest of decision trees on the same 41 features as LightGBM." },
+  logreg_char: { reads: "character n-grams", text: "Reads the link as overlapping short character chunks and weighs each one." },
+  lightgbm: { reads: `${window.APP.n_features} URL features`, text: `Gradient-boosted trees on ${window.APP.n_features} measured features: lengths, digits, brand words, TLD, ...` },
+  random_forest: { reads: `${window.APP.n_features} URL features`, text: `A forest of decision trees on the same ${window.APP.n_features} features as LightGBM.` },
   char_cnn: { reads: "character sequence", text: "A neural network that reads the raw characters, one position at a time." },
 };
 const shortName = (m) => m.label.split(" (")[0];
@@ -70,6 +70,10 @@ const towardLegend = () => el("div", { class: "legend small" },
 const stat = (k, v) => el("div", { class: "stat" }, el("span", { text: k }), el("b", { text: v }));
 
 /* ========================================================= stage 3 features */
+// The loaded models that read the hand-made features (Random Forest only when its file is present).
+const featureModels = (d) => d.models.filter((m) => MODEL_HELP[m.name]?.reads.endsWith("URL features") && m.status !== "unavailable")
+  .map(shortName).join(", ");
+
 function renderFeatures(d) {
   const ex = d.explanations || {};
   const lr = ex.logreg_char, lg = ex.lightgbm, cnn = ex.char_cnn;
@@ -81,8 +85,8 @@ function renderFeatures(d) {
     p1.append(
       el("div", { class: "stats" }, stat("model", "Logistic Regression"), stat("n-grams", `${lr.ngrams_total}`),
         stat("distinct", `${lr.ngrams_distinct}`), stat("sizes", `${lr.ngram_range[0]} to ${lr.ngram_range[1]} characters`),
-        stat("vector", "1,048,576 hashed columns, TF-IDF")),
-      el("p", { class: "panel-lead", text: "The link is lower-cased and the scheme and “www.” are removed, then every chunk of 3, 4 and 5 characters becomes one column:" }),
+        stat("vector", `${lr.hashed_columns.toLocaleString("en-US")} hashed columns, TF-IDF`)),
+      el("p", { class: "panel-lead", text: `The link is lower-cased and the scheme and “www.” are removed, then every chunk of ${lr.ngram_range[0]} to ${lr.ngram_range[1]} characters becomes one column:` }),
       el("div", { class: "mono-line", text: lr.input }),
       el("div", { class: "gram-row" }, ...sample.map((g) => el("code", { class: "gram", text: g })),
         el("span", { class: "more", text: `… ${lr.ngrams_total - sample.length} more` })));
@@ -93,7 +97,7 @@ function renderFeatures(d) {
   if (lg?.status === "ok") {
     const fmt = (f) => (f.binary ? (f.value ? "yes" : "no") : Number.isInteger(f.value) ? String(f.value) : f.value.toFixed(2));
     p2.append(
-      el("div", { class: "stats" }, stat("models", "LightGBM, Random Forest"), stat("features", String(lg.n_features)),
+      el("div", { class: "stats" }, stat("models", featureModels(d)), stat("features", String(lg.n_features)),
         stat("order", "most influential first (LightGBM)")),
       el("div", { class: "feature-grid" }, ...lg.features.map((f) => {
         const cell = el("div", { class: `fcell${f.binary && f.value ? " on" : ""}` },

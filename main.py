@@ -27,7 +27,7 @@ from phishguard.limits import RateLimiter, TTLCache
 
 BASE_DIR = Path(__file__).resolve().parent
 REPORT_DIR = BASE_DIR / "reports"
-REPORT_IMAGES = {"roc_curves.png", "confusion_matrices.png", "lightgbm_feature_importance.png"}
+REPORT_IMAGES = {"roc_curves.png", "confusion_matrices.png"}
 DNS_TIMEOUT = 3.0
 TRACE_TIMEOUT = 8.0      # the whole root -> TLD -> nameserver walk
 DNS_CACHE_SECONDS = 300  # repeat lookups of the same host within 5 minutes reuse the result
@@ -111,7 +111,8 @@ def create_app(detector: PhishingDetector | None = None) -> Flask:
     @app.get("/insights")
     def insights():
         return render_template("insights.html", page="insights", info=detector.info(),
-                               report=detector.report())
+                               report=detector.report(), sanity=detector.sanity_check(),
+                               importance=detector.feature_importance())
 
     @app.get("/learn")
     def learn():

@@ -1,7 +1,7 @@
 /* Model insights page: charts drawn as inline SVG from metadata.json metrics. */
 "use strict";
 
-const { models: MODELS, rows: ROWS, threshold: THR } = window.REPORT;
+const { models: MODELS, rows: ROWS, threshold: THR, n_models: N, importance: IMPORTANCE, sanity: SANITY } = window.REPORT;
 const SERIES = [
   { key: "internal", label: "Internal test", color: "var(--s1)" },
   { key: "external", label: "External dataset", color: "var(--s2)" },
@@ -10,7 +10,7 @@ const METRIC_NAMES = { f1: "F1", accuracy: "Accuracy", precision: "Precision", r
 const fmt = (m, v) => (v == null ? "n/a" : m === "roc_auc" ? v.toFixed(3) : pct(v, 1));
 let metric = "f1";
 const SHORT = { logreg_char: "Logistic Reg.", lightgbm: "LightGBM", random_forest: "Random Forest",
-  char_cnn: "Char CNN", final: "Average of 3", "final+allowlist": "+ allowlist (app)" };
+  char_cnn: "Char CNN", final: `Average of ${N}`, "final+allowlist": "+ allowlist (app)" };
 // Draw each chart at its real pixel width, so text stays readable on phones.
 const widthOf = (node, fallback) => Math.max(300, Math.round(node.getBoundingClientRect().width) || fallback);
 
@@ -94,7 +94,7 @@ function drawSteps() {
   const best = base.reduce((a, b) => ((b.internal[metric] ?? 0) > (a.internal[metric] ?? 0) ? b : a));
   const steps = [
     { label: "Best single model", short: "Best model", sub: best.label.split(" (")[0], m: best },
-    { label: "Average of 3", short: "Avg of 3", sub: "soft vote + tuned threshold", m: MODELS.find((m) => m.name === "final") },
+    { label: `Average of ${N}`, short: `Avg of ${N}`, sub: "soft vote + tuned threshold", m: MODELS.find((m) => m.name === "final") },
     { label: "+ allowlist", short: "+ allowlist", sub: "top-10k domains = legit", m: MODELS.find((m) => m.name === "final+allowlist") },
   ].filter((s) => s.m);
   const chart = $("#steps");
@@ -157,6 +157,48 @@ function drawRows() {
   chart.append(svg("line", { class: "baseline", x1: labelW, x2: labelW, y1: 0, y2: H }));
 }
 
+/* ------------------------------------------ feature importance (live) */
+function drawImportance() {
+  const chart = $("#importance");
+  if (!IMPORTANCE.length) { chart.replaceWith(el("p", { class: "note", text: "LightGBM isn't loaded on this server." })); return; }
+  const W = widthOf(chart, 460), narrow = W < 420, labelW = narrow ? 128 : 190, valueW = 52, rowH = 26, barH = 12, T = 2;
+  const H = T + IMPORTANCE.length * rowH;
+  chart.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  chart.replaceChildren();
+  const max = IMPORTANCE[0].share, plotW = W - labelW - valueW;
+  IMPORTANCE.forEach((f, i) => {
+    const y = T + i * rowH + (rowH - barH) / 2;
+    const w = Math.max(plotW * f.share / max, 2);
+    const label = narrow && f.label.length > 20 ? `${f.label.slice(0, 19)}…` : f.label;
+    chart.append(svg("text", { class: "ink", x: 0, y: y + barH - 1, "font-size": 12, text: label }));
+    chart.append(svg("path", { d: roundedRight(labelW, y, w, barH, 4), fill: "var(--s1)" }));
+    chart.append(svg("text", { x: labelW + w + 6, y: y + barH - 1, "font-size": 11.5, text: pct(f.share, 1) }));
+    const hit = svg("rect", { class: "hit", x: 0, y: T + i * rowH, width: W, height: rowH });
+    hover(hit, f.label, () => [["var(--s1)", "share of split gain", pct(f.share, 1)], [null, "feature", f.name, true]]);
+    chart.append(hit);
+  });
+  chart.append(svg("line", { class: "baseline", x1: labelW, x2: labelW, y1: 0, y2: H }));
+}
+
+/* ---------------------------------------------- sanity links (live) */
+function drawSanity() {
+  const table = el("table", { class: "data sanity" },
+    el("thead", {}, el("tr", {}, ...["Link", "Expected", "App says (score)", ""].map((t) => el("th", { text: t })))));
+  const body = el("tbody");
+  for (const r of SANITY) {
+    const v = VERDICT_STYLE[r.verdict];
+    const why = r.allowlisted ? "allowlisted" : r.flagged_by_rule ? "rule" : "";
+    body.append(el("tr", {},
+      el("td", { class: "wrap" }, el("code", { text: r.url })),
+      el("td", { text: r.expected }),
+      el("td", {}, el("span", { style: { color: v.color, fontWeight: 600 }, text: v.label }),
+        el("small", { text: `score ${pct(r.score, 0)}${why ? `, ${why}` : ""}` })),
+      el("td", { text: r.correct ? "✓" : "✗ wrong", "aria-label": r.correct ? "correct" : "wrong" })));
+  }
+  table.append(body);
+  $("#sanity").replaceChildren(table);
+}
+
 /* ------------------------------------------------------- risk scale */
 function drawScale() {
   const chart = $("#scale");
@@ -188,7 +230,8 @@ $("#cmp-table-btn").addEventListener("click", (e) => {
   e.target.setAttribute("aria-expanded", String(open));
   e.target.textContent = open ? "Hide table" : "Show as table";
 });
-function drawAll() { drawComparison(); drawSteps(); drawRows(); drawScale(); }
+function drawAll() { drawComparison(); drawSteps(); drawRows(); drawScale(); drawImportance(); }
+drawSanity();
 drawAll();
 let lastW = innerWidth, resizeTimer;
 addEventListener("resize", () => {

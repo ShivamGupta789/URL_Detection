@@ -4,7 +4,7 @@
 <!-- ============================================================ 1 input -->
 <section class="hero" id="st-input">
   <h1>Is this link <span>safe</span>?</h1>
-  <p>Paste any link. PhishGuard looks it up in DNS, extracts what its three models read, runs each
+  <p>Paste any link. PhishGuard looks it up in DNS, extracts what its {{ info.models|length }} models read, runs each
      model, combines their votes and explains the result, step by step.</p>
   <form class="url-form" id="form" autocomplete="off" novalidate>
     <input class="input" id="url" type="text" inputmode="url" spellcheck="false" maxlength="2048"
@@ -63,11 +63,11 @@
     <header class="stage-head">
       <span class="stage-no">3</span>
       <div><h2>Feature extraction</h2>
-        <p class="sub">The same link, turned into the three different inputs the models were trained on.</p></div>
+        <p class="sub">The same link, turned into the different inputs the models were trained on.</p></div>
     </header>
     <div class="tabs" role="tablist" aria-label="Model inputs">
       <button role="tab" id="tab-ngrams" aria-controls="panel-ngrams" aria-selected="true">Character n-grams</button>
-      <button role="tab" id="tab-features" aria-controls="panel-features" aria-selected="false" tabindex="-1">41 URL features</button>
+      <button role="tab" id="tab-features" aria-controls="panel-features" aria-selected="false" tabindex="-1">{{ info.n_features }} URL features</button>
       <button role="tab" id="tab-chars" aria-controls="panel-chars" aria-selected="false" tabindex="-1">Character sequence</button>
     </div>
     <div class="tab-panel" role="tabpanel" id="panel-ngrams" aria-labelledby="tab-ngrams"></div>
@@ -124,7 +124,7 @@
             <span><i style="width:0;height:12px;border-left:2px dashed var(--muted)"></i>threshold</span>
           </div>
         </div>
-        <p class="note">A score, not a probability: the three models' outputs are averaged without calibration.</p>
+        <p class="note">A score, not a probability: the {{ info.models|length }} models' outputs are averaged without calibration.</p>
       </div>
       <div class="card">
         <h2>Summary</h2>
@@ -171,7 +171,7 @@
 </section>
 {% endblock %}
 {% block scripts %}
-<script>window.APP = {{ {"threshold": info.threshold} | tojson }};</script>
+<script>window.APP = {{ {"threshold": info.threshold, "n_features": info.n_features} | tojson }};</script>
 <script src="{{ url_for('static', filename='js/dns.js') }}"></script>
 <script src="{{ url_for('static', filename='js/analyze.js') }}"></script>
 {% endblock %}

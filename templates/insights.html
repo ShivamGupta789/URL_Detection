@@ -2,31 +2,35 @@
 {% block title %}Model insights{% endblock %}
 {% block content %}
 {% set it = info.metrics.internal_test %}{% set ex = info.metrics.external_test %}
+{% set ita = info.metrics_with_allowlist.internal_test %}{% set exa = info.metrics_with_allowlist.external_test %}
 <section class="hero" style="padding-bottom:0">
   <h1>How <span>accurate</span> is it?</h1>
-  <p>Every number here was measured on websites the models never saw during training.</p>
+  <p>The test numbers were measured on websites the models never saw during training.</p>
 </section>
 
 <div class="grid grid-4" style="margin-top:22px">
   <div class="card tile">
     <div class="k">Accuracy, unseen sites</div>
     <div class="v">{{ "%.1f" | format(it.accuracy * 100) }}%</div>
-    <div class="d">{{ "{:,}".format(info.rows.test) }} test links, from the same sources as training</div>
+    <div class="d">{{ "{:,}".format(info.rows.test) }} test links, same sources as training. Models alone
+      ({{ "%.1f" | format(ita.accuracy * 100) }}% with the allowlist)</div>
   </div>
   <div class="card tile">
     <div class="k">ROC-AUC</div>
     <div class="v">{{ "%.3f" | format(it.roc_auc) }}</div>
-    <div class="d">1.0 = always ranks phishing above legit</div>
+    <div class="d">models alone, internal test. 1.0 = always ranks phishing above legit</div>
   </div>
   <div class="card tile">
     <div class="k">Accuracy, other dataset</div>
     <div class="v">{{ "%.1f" | format(ex.accuracy * 100) }}%</div>
-    <div class="d">{{ "{:,}".format(info.rows.external) }} links from a dataset never used in training</div>
+    <div class="d">{{ "{:,}".format(info.rows.external) }} links from a dataset never used in training. Models alone
+      ({{ "%.1f" | format(exa.accuracy * 100) }}% with the allowlist)</div>
   </div>
   <div class="card tile">
-    <div class="k">Hand-picked sanity check</div>
-    <div class="v">{{ info.sanity_correct }}/{{ info.sanity_total }}</div>
-    <div class="d">tricky legit and phishing links, all correct</div>
+    <div class="k">Hand-picked links, live</div>
+    <div class="v">{{ sanity.correct }}/{{ sanity.total }}</div>
+    <div class="d">tricky legit and phishing links, run through this server just now
+      ({{ sanity.correct == sanity.total and "all correct" or (sanity.total - sanity.correct) ~ " wrong" }})</div>
   </div>
 </div>
 
@@ -58,6 +62,9 @@
     <h2>What each step adds</h2>
     <p class="sub" id="steps-sub"></p>
     <svg class="chart" id="steps" role="img" aria-label="Improvement from each step"></svg>
+    <p class="note">The allowlist step is flattered: its {{ "{:,}".format(info.allowlist_size) }} domains come from the
+      same Tranco ranking that supplies part of the legit test links, so on those links it can't be wrong.
+      The headline numbers above are the models alone.</p>
   </section>
   <section class="card">
     <h2>The data behind it</h2>
@@ -70,9 +77,24 @@
 
 <section class="card" style="margin-top:16px">
   <h2>How to read the risk score</h2>
-  <p class="sub">The final score is the average of the three models' probabilities.</p>
+  <p class="sub">The final score is the average of the {{ info.models|length }} models' probabilities.</p>
   <svg class="chart" id="scale" role="img" aria-label="Risk scale"></svg>
 </section>
+
+<div class="grid grid-2 align-start" style="margin-top:16px">
+  <section class="card">
+    <h2>What LightGBM relies on</h2>
+    <p class="sub">Share of the total split gain per feature, read from the model this server has loaded.
+      Top {{ importance|length }} of {{ info.n_features }}.</p>
+    <svg class="chart" id="importance" role="img" aria-label="LightGBM feature importance"></svg>
+  </section>
+  <section class="card">
+    <h2>Hand-picked links, checked live</h2>
+    <p class="sub">The full app (models, allowlist and rules) on {{ sanity.total }} tricky links, run once when this
+      page was first loaded since the server started ({{ sanity.ms }} ms).</p>
+    <div id="sanity" style="overflow-x:auto"></div>
+  </section>
+</div>
 
 <h2 class="section-title">Training reports</h2>
 <p class="section-lead">Figures produced by <code>training/compare_models.py</code> on Colab.</p>
@@ -85,11 +107,7 @@
     <img src="/reports/confusion_matrices.png" alt="Confusion matrices of the final model" loading="lazy">
     <figcaption>Confusion matrices of the final model: how many links were correctly and wrongly classified.</figcaption>
   </figure>
-  <figure class="card figure" style="margin:0">
-    <img src="/reports/lightgbm_feature_importance.png" alt="Top 20 LightGBM features by gain" loading="lazy">
-    <figcaption>Which of the 41 hand-made features LightGBM relies on most.</figcaption>
-  </figure>
-  <div class="card">
+  <div class="card" style="grid-column:1 / -1">
     <h2>Glossary</h2>
     <ul class="reasons">
       <li><span class="lvl info">acc</span><span><b>Accuracy</b>: share of all links classified correctly.</span></li>
@@ -102,6 +120,7 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script>window.REPORT = {{ {"models": report.models, "rows": info.rows, "threshold": info.threshold} | tojson }};</script>
+<script>window.REPORT = {{ {"models": report.models, "rows": info.rows, "threshold": info.threshold,
+  "n_models": info.models|length, "importance": importance, "sanity": sanity.rows} | tojson }};</script>
 <script src="{{ url_for('static', filename='js/insights.js') }}"></script>
 {% endblock %}

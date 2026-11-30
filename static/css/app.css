@@ -129,10 +129,8 @@ footer.site .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-conte
 .grid { display: grid; gap: 16px; }
 .grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .grid-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-.stack > * + * { margin-top: 16px; }
 .section-title { margin: 40px 0 6px; font-size: 1.35rem; }
 .section-lead { margin: 0 0 18px; color: var(--muted); max-width: 70ch; }
-.eyebrow { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1.2px; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
 
 /* ---------------------------------------------------------------- hero */
 .hero { text-align: center; padding: 34px 0 10px; }
@@ -254,21 +252,11 @@ footer.site .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; justify-conte
 .legend-row span { display: inline-flex; align-items: center; gap: 6px; }
 .sw { width: 10px; height: 10px; border-radius: 3px; display: inline-block; }
 
-/* horizontal bar chart (models) */
-.hbars { position: relative; }
-.hbar-row { display: grid; grid-template-columns: minmax(120px, 210px) 1fr 52px; gap: 12px; align-items: center; padding: 7px 0; }
-.hbar-row .name { font-size: 0.9rem; }
-.hbar-row .name small { display: block; color: var(--faint); font-size: 0.76rem; }
-.hbar-row .val { text-align: right; font-variant-numeric: tabular-nums; font-size: 0.9rem; }
-.hbar-row.total { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 12px; font-weight: 600; }
+/* bar track (model probabilities) */
 .track-h { position: relative; height: 12px; background: var(--surface-2); border-radius: 4px; }
 .track-h .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; background: var(--s1); transform-origin: left; animation: grow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1); }
 @keyframes grow { from { transform: scaleX(0); } }
-.hbar-row.total .fill { background: var(--text); }
 .thr-line { position: absolute; top: -5px; bottom: -5px; width: 0; border-left: 2px dashed var(--muted); pointer-events: none; }
-.axis-h { display: grid; grid-template-columns: minmax(120px, 210px) 1fr 52px; gap: 12px; font-size: 0.75rem; color: var(--faint); margin-top: 4px; }
-.axis-h .ticks { position: relative; height: 16px; }
-.axis-h .ticks span { position: absolute; transform: translateX(-50%); }
 .note { font-size: 0.82rem; color: var(--muted); margin: 12px 0 0; }
 
 /* reasons */
@@ -408,7 +396,6 @@ svg.dns .bubble text { fill: var(--text); font-size: 14px; font-family: var(--mo
   .btn { min-height: 46px; }
   .verdict { flex-wrap: wrap; }
   .verdict-actions { margin-left: 0; }
-  .hbar-row, .axis-h { grid-template-columns: 100px 1fr 44px; gap: 8px; }
   .recent-row { grid-template-columns: 1fr 70px; }
   .recent-row .dot-track { display: none; }
   .card { padding: 16px; }
@@ -428,7 +415,6 @@ table.data.trace th { text-align: left; }
 table.data.trace td.wrap { word-break: break-all; min-width: 140px; }
 .note.warn-text { color: var(--warn); }
 table.data.trace td:nth-last-child(-n+2), table.data.trace th:nth-last-child(-n+2) { white-space: nowrap; }
-.hbar-row.failed .val { color: var(--warn); } .hbar-row.nonvoting { opacity: .75; }
 table.data.trace td:nth-child(3) { white-space: nowrap; }
 
 /* live vs illustration tags (DNS steps) */
@@ -549,7 +535,6 @@ table.data.trace td:nth-child(3) { white-space: nowrap; }
 .db-bar.pos { background: var(--s2); border-radius: 0 4px 4px 0; transform-origin: left; }
 .db-bar.neg { background: var(--s1); border-radius: 4px 0 0 4px; transform-origin: right; }
 .db-val { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); font-size: 0.82rem; }
-.lightgbm-labels .db-label span { font-family: inherit; }
 
 /* aggregation */
 .agg-grid { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 24px; align-items: start; }
@@ -604,3 +589,13 @@ table.data.trace td:nth-child(2) { white-space: nowrap; }
   .nav-links { gap: 0; }
   .nav-links a { white-space: nowrap; padding: 6px 7px; font-size: 0.8rem; }
 }
+
+/* live sanity table on /insights: long links wrap instead of widening the card */
+table.data.sanity { width: 100%; table-layout: fixed; font-size: 0.84rem; }
+table.data.sanity th:nth-child(1) { width: 50%; }
+table.data.sanity th:nth-child(4) { width: 2em; }
+table.data.sanity th, table.data.sanity td { text-align: left; }
+table.data.sanity td { padding-top: 6px; padding-bottom: 6px; vertical-align: top; }
+table.data.sanity code { word-break: break-all; font-size: 0.8rem; }
+table.data.sanity small { display: block; color: var(--muted); }
+.grid.align-start { align-items: start; }
