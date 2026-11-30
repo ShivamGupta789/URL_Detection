@@ -5,6 +5,7 @@
 const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const SVG_NS = "http://www.w3.org/2000/svg";
+const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function el(tag, attrs = {}, ...children) {
   const e = document.createElement(tag);
@@ -156,9 +157,9 @@ const Recent = {
 };
 
 const VERDICT_STYLE = {
-  safe: { label: "Looks safe", color: "var(--good)" },
+  safe: { label: "Safe", color: "var(--good)" },
   suspicious: { label: "Be careful", color: "var(--warn)" },
-  phishing: { label: "Likely phishing", color: "var(--crit)" },
+  phishing: { label: "Malicious", color: "var(--crit)" },
 };
 
 function verdictIcon(verdict, size = 26) {

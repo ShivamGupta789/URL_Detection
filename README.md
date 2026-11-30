@@ -5,7 +5,7 @@ models trained in [`training/`](training/README.md).
 
 | Page | What it shows |
 |---|---|
-| `/` Check a link | verdict, risk gauge, each model's score vs the threshold, the link's parts, warning signs, and a chart of your recent checks |
+| `/` Analyse a link | the whole analysis in six stages: input → DNS lookup (animated; live steps vs illustrations) → what each model reads → each model's score, time and status with its explanation → how the scores are combined → security report (verdict, ensemble score, warning signs, what to do, link anatomy, recent checks) |
 | `/insights` Model insights | accuracy tiles, model-by-model comparison (F1 / accuracy / precision / recall / ROC-AUC), what each step adds, data split, training figures |
 | `/learn` How links work | interactive breakdown of a link's parts, and an animated DNS lookup (name → IP) that ends with a real lookup |
 
@@ -146,9 +146,9 @@ phishguard/
   limits.py           DNS result cache and per-client rate limit
 dns_trace.py          hop-by-hop DNS trace (root -> TLD -> nameservers)
 allowlist_extra.txt   extra official domains treated as legit
-templates/            base.html + index (checker), insights, learn
+templates/            base.html + index (analysis), insights, learn, _dns_stage (shared DNS animation)
 static/css/app.css    all styles (dark theme, responsive)
-static/js/            common.js (helpers), check.js, insights.js (charts), learn.js (DNS animation)
+static/js/            common.js (helpers), analyze.js (analysis page), dns.js (DNS animation), insights.js (charts), learn.js
 artifacts/            trained models + url_features.py (from Colab)
 reports/              training figures shown on /insights
 training/             scripts to retrain the models on Colab

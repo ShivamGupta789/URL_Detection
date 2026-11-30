@@ -38,31 +38,7 @@
   lookup. This server really asks a root server, then the TLD servers, then the domain's own nameservers, so every
   server name, reply, cache time and IP address you see is <b>live data</b> for the link you enter.</p>
 <section class="card">
-  <form class="url-form left" id="d-form" autocomplete="off">
-    <input class="input" id="d-url" type="text" spellcheck="false" maxlength="2048" aria-label="Domain to look up" value="www.github.com">
-    <button class="btn" id="d-play" type="submit">▶ Play lookup</button>
-  </form>
-  <div class="dns-controls">
-    <button class="btn ghost small" id="d-step" type="button">Next step ›</button>
-    <button class="btn ghost small" id="d-reset" type="button">Reset</button>
-    <label>Speed
-      <span class="seg" id="d-speed" role="group" aria-label="Animation speed">
-        <button type="button" data-s="0.5" aria-pressed="false">0.5×</button>
-        <button type="button" data-s="1" aria-pressed="true">1×</button>
-        <button type="button" data-s="2" aria-pressed="false">2×</button>
-      </span>
-    </label>
-    <span class="legend" style="margin-left:auto">
-      <span><i class="sw" style="background:var(--s1);border-radius:50%"></i>question</span>
-      <span><i class="sw" style="background:var(--s2);border-radius:50%"></i>answer</span>
-    </span>
-  </div>
-  <div class="error" id="d-error" role="alert" style="text-align:left;margin:0 0 8px"></div>
-  <div class="grid dns-grid" id="d-grid">
-    <div class="dns-stage"><svg class="dns" id="d-svg" viewBox="0 0 900 440" role="img" aria-label="DNS lookup animation"></svg></div>
-    <ol class="steps" id="d-steps"></ol>
-  </div>
-  <div class="dns-answer" id="d-answer" hidden></div>
+  {% with standalone = True %}{% include "_dns_stage.html" %}{% endwith %}
 </section>
 
 <!-- =============================================================== tips -->
@@ -80,5 +56,6 @@
 </div>
 {% endblock %}
 {% block scripts %}
+<script src="{{ url_for('static', filename='js/dns.js') }}"></script>
 <script src="{{ url_for('static', filename='js/learn.js') }}"></script>
 {% endblock %}

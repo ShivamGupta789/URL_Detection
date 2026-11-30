@@ -1,0 +1,34 @@
+{# Animated DNS lookup (static/js/dns.js). standalone=True: own URL field (learn page);
+   otherwise the checker fills #d-url from the main input. #}
+{% if standalone %}
+<form class="url-form left" id="d-form" autocomplete="off">
+  <input class="input" id="d-url" type="text" spellcheck="false" maxlength="2048" aria-label="Domain to look up" value="www.github.com">
+  <button class="btn" id="d-play" type="submit">▶ Play lookup</button>
+</form>
+{% else %}
+<form id="d-form" hidden><input type="hidden" id="d-url"></form>
+{% endif %}
+<div class="dns-controls">
+  {% if not standalone %}<button class="btn small" id="d-play" form="d-form" type="submit">▶ Replay</button>{% endif %}
+  <button class="btn ghost small" id="d-step" type="button">Next step ›</button>
+  <button class="btn ghost small" id="d-reset" type="button">Reset</button>
+  <label>Speed
+    <span class="seg" id="d-speed" role="group" aria-label="Animation speed">
+      <button type="button" data-s="0.5" aria-pressed="false">0.5×</button>
+      <button type="button" data-s="1" aria-pressed="true">1×</button>
+      <button type="button" data-s="2" aria-pressed="false">2×</button>
+    </span>
+  </label>
+  <span class="legend" style="margin-left:auto">
+    <span><i class="sw" style="background:var(--s1);border-radius:50%"></i>question</span>
+    <span><i class="sw" style="background:var(--s2);border-radius:50%"></i>answer</span>
+    <span><span class="src-tag live">live</span>observed by this server</span>
+    <span><span class="src-tag illus">illustration</span>what normally happens</span>
+  </span>
+</div>
+<div class="error" id="d-error" role="alert" style="text-align:left;margin:0 0 8px"></div>
+<div class="grid dns-grid" id="d-grid">
+  <div class="dns-stage"><svg class="dns" id="d-svg" viewBox="0 0 900 440" role="img" aria-label="DNS lookup animation"></svg></div>
+  <ol class="steps" id="d-steps"></ol>
+</div>
+<div class="dns-answer" id="d-answer" hidden></div>

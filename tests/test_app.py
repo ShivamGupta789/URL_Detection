@@ -216,7 +216,7 @@ def test_pages(client, path, text):
     assert r.status_code == 200 and text in r.data
 
 
-@pytest.mark.parametrize("asset", ["css/app.css", "js/common.js", "js/check.js", "js/insights.js", "js/learn.js"])
+@pytest.mark.parametrize("asset", ["css/app.css", "js/common.js", "js/analyze.js", "js/dns.js", "js/insights.js", "js/learn.js"])
 def test_static_assets(client, asset):
     assert client.get(f"/static/{asset}").status_code == 200
 
@@ -302,7 +302,7 @@ def test_html_is_not_injected(client):
     r = client.post("/predict", json={"url": "evil.com/<script>alert(1)</script>"})
     assert r.status_code == 200      # returned as JSON data; the page renders it with textContent
     js = "".join(client.get(f"/static/js/{f}").get_data(as_text=True)
-                 for f in ("common.js", "check.js", "insights.js", "learn.js"))
+                 for f in ("common.js", "analyze.js", "dns.js", "insights.js", "learn.js"))
     assert "textContent" in js and "innerHTML" not in js and "insertAdjacentHTML" not in js
 
 
