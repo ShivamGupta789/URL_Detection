@@ -14,8 +14,11 @@ their own pipelines (url_features.py), which this module does not touch.
 """
 from __future__ import annotations
 
+import ctypes
 import logging
 import math
+import platform
+import sys
 import time
 import warnings
 from pathlib import Path
@@ -41,6 +44,24 @@ MODEL_INFO = {
 # They are shown next to the others but don't vote, so they can't change the verdict.
 OPTIONAL_MODELS = ("random_forest",)
 WARMUP_URL = "example.com/login"
+VENDORED_LIBGOMP = Path(__file__).resolve().parent.parent / "vendor" / "linux-x86_64" / "libgomp.so.1"
+
+
+def ensure_openmp(vendored: Path = VENDORED_LIBGOMP) -> str:
+    """Make sure libgomp.so.1 (GCC's OpenMP runtime) can be found before LightGBM is imported.
+
+    LightGBM's Linux library links against it. Vercel's serverless runtime doesn't have it,
+    so the copy in vendor/ is loaded first; once a library with that name is loaded, LightGBM
+    uses it. Returns what happened: "not-needed", "system" or "vendored".
+    """
+    if sys.platform != "linux" or platform.machine() != "x86_64":
+        return "not-needed"
+    try:
+        ctypes.CDLL("libgomp.so.1")
+        return "system"
+    except OSError:
+        ctypes.CDLL(str(vendored), mode=ctypes.RTLD_GLOBAL)
+        return "vendored"
 
 
 class ModelRegistry:
@@ -53,6 +74,10 @@ class ModelRegistry:
         self.names = self.voting + extra            # display order: voting models first
         self.models: dict[str, object] = {}
         self.load_errors: dict[str, str] = {}
+        try:
+            log.info("OpenMP runtime: %s", ensure_openmp())
+        except OSError:
+            log.exception("libgomp.so.1 could not be loaded; LightGBM will probably be unavailable")
         for name in self.names:
             try:
                 self.models[name] = self._load(name)

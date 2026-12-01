@@ -251,3 +251,35 @@ def test_telemetry_percentiles_and_window():
     assert s["n"] == 100 and s["max"] == 200 and s["p50"] == 150 and s["p95"] == 195
     t.count("/api/analyze", "safe"); t.count("/api/dns")
     assert t.summary()["requests"] == {"/api/analyze": 1, "/api/dns": 1} and t.summary()["verdicts"] == {"safe": 1}
+
+
+# ------------------------------------------------------------- OpenMP runtime (Vercel)
+def test_vendored_libgomp_is_the_linux_openmp_runtime():
+    from phishguard.models import VENDORED_LIBGOMP
+    data = VENDORED_LIBGOMP.read_bytes()
+    assert data[:4] == b"\x7fELF" and data[4] == 2          # 64-bit ELF
+    assert b"libgomp.so.1\x00" in data and b"GOMP_4.5\x00" in data
+
+
+def test_ensure_openmp_prefers_the_system_copy_and_falls_back_to_vendored(monkeypatch):
+    from phishguard import models
+    loaded = []
+
+    def fake_cdll(name, mode=None):
+        loaded.append(name)
+        if name == "libgomp.so.1" and system_has_it:
+            return object()
+        if name == "libgomp.so.1":
+            raise OSError("not found")
+        return object()
+
+    monkeypatch.setattr(models.ctypes, "CDLL", fake_cdll)
+    monkeypatch.setattr(models.sys, "platform", "linux")
+    monkeypatch.setattr(models.platform, "machine", lambda: "x86_64")
+    system_has_it = True
+    assert models.ensure_openmp() == "system" and loaded == ["libgomp.so.1"]
+    loaded.clear()
+    system_has_it = False
+    assert models.ensure_openmp() == "vendored" and loaded == ["libgomp.so.1", str(models.VENDORED_LIBGOMP)]
+    monkeypatch.setattr(models.sys, "platform", "darwin")
+    assert models.ensure_openmp() == "not-needed"

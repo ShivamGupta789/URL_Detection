@@ -125,7 +125,9 @@ docker build -t phishguard . && docker run -p 8000:8000 phishguard
 
 **Vercel:** import the GitHub repository in Vercel (no build settings needed). Vercel finds the
 Flask `app` in `main.py`, installs `requirements.txt` on Python 3.12 (`.python-version`), and serves
-`public/` from its CDN; `vercel.json` keeps tests, training and docs out of the function. On a
+`public/` from its CDN; `vercel.json` keeps tests, training and docs out of the function. Vercel's
+runtime lacks `libgomp.so.1`, which LightGBM needs, so a checksummed copy from Amazon Linux 2023 is
+shipped in `vendor/` and loaded only when the system has none (see `vendor/README.md`). On a
 serverless platform each instance keeps its own live timings and DNS rate limit, and the first
 request after a pause takes a few seconds while the models load.
 
@@ -235,6 +237,7 @@ allowlist_extra.txt   extra official domains treated as safe
 templates/            pages (Jinja)
 public/static/        styles and plain-JavaScript charts (served by Flask locally, by the CDN on Vercel)
 artifacts/            trained models + url_features.py (from Colab)
+vendor/               libgomp for LightGBM on Vercel (source and checksum in vendor/README.md)
 reports/              evaluation.json (dashboard data), evaluation.md, comparison.md
 training/             data preparation, training, export and evaluation scripts (Colab)
 docs/screenshots/     images for this README
