@@ -1,12 +1,11 @@
 {% extends "base.html" %}
 {% block title %}Analyse a link{% endblock %}
-{% block description %}Paste a link and see whether it's safe, and exactly why: three machine-learning models, a live DNS trace and every step explained. The link is never opened.{% endblock %}
+{% block description %}Paste a link and see whether it's safe, and exactly why: three machine-learning models and every step explained. The link is never opened.{% endblock %}
 {% block content %}
 <!-- ============================================================ 1 input -->
 <section class="hero" id="st-input">
   <h1>Is this link <span>safe</span>?</h1>
-  <p>Paste any link. PhishGuard looks it up in DNS, extracts what its {{ info.models|length }} models read, runs each
-     model, combines their votes and explains the result, step by step.</p>
+  <p>Paste any link to find out if it's safe, and why. The full analysis is one click away.</p>
   <form class="url-form" id="form" autocomplete="off" novalidate>
     <input class="input" id="url" type="text" inputmode="url" spellcheck="false" maxlength="2048"
            placeholder="Paste a link, e.g. paypal-secure-login.verify-account.xyz/signin"
@@ -20,7 +19,7 @@
     <button class="chip" type="button" data-url="http://192.168.13.7/bank/update.php"><span class="tag">IP address</span>192.168.13.7/bank</button>
   </div>
   <div class="error" id="error" role="alert"></div>
-  <p class="safety-note">The link is never opened. PhishGuard only reads its text and asks DNS where it points.</p>
+  <p class="safety-note">The link is never opened. PhishGuard only reads the address itself.</p>
 </section>
 
 <div id="result" hidden>
@@ -33,13 +32,27 @@
       <div class="url" id="v-url"></div>
     </div>
     <div class="verdict-actions">
-      <a class="btn ghost small" href="#st-report">Full report</a>
+      <button class="btn ghost small" id="open-report" type="button" aria-controls="report">Detailed report</button>
       <button class="btn small" id="again" type="button">Analyse another link</button>
     </div>
   </section>
 
+  <!-- the clean summary: what most people need -->
+  <section class="card quick" id="quick" aria-label="Summary">
+    <div id="quick-domain"></div>
+    <div class="quick-grid">
+      <div><h2>Why</h2><ul class="reasons" id="quick-reasons"></ul></div>
+      <div><h2>What to do</h2><ul class="actions" id="quick-actions"></ul></div>
+    </div>
+  </section>
+
+  <!-- everything else, for people who want to see how the answer was reached -->
+  <details class="report-details" id="report">
+    <summary><span>Detailed report</span>
+      <small>For the curious: what each model saw, how the votes were combined, every warning sign</small></summary>
+
   <nav class="stage-rail" aria-label="Analysis stages">
-    <a href="#st-input" data-stage="input"><b>1</b><span><i class="full">Input</i><i class="abbr">Link</i><small id="m-input">checked</small></span></a>
+    <a href="#verdict" data-stage="input"><b>1</b><span><i class="full">Input</i><i class="abbr">Link</i><small id="m-input">checked</small></span></a>
     <a href="#st-dns" data-stage="dns"><b>2</b><span>DNS<small id="m-dns">looking up…</small></span></a>
     <a href="#st-features" data-stage="features"><b>3</b><span><i class="full">Features</i><i class="abbr">Feat.</i><small id="m-features"></small></span></a>
     <a href="#st-models" data-stage="models"><b>4</b><span>Models<small id="m-models"></small></span></a>
@@ -158,6 +171,7 @@
       <div id="real-domain"></div>
     </div>
   </section>
+  </details>
 </div>
 
 <section class="card" id="recent-card" style="margin-top:24px">

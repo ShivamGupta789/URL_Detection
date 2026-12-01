@@ -391,6 +391,28 @@ function renderReport(d) {
   $("#actions").replaceChildren(...ACTIONS[d.verdict].map((t) => el("li", { text: t })));
 }
 
+/* =============================================================== summary */
+// The clean card under the verdict: the real website, the main reasons and what to do.
+const RANK = { high: 0, medium: 1, info: 2 };
+const hostTyped = (url) => url.trim().replace(/^[a-z][a-z0-9+.-]*:\/\//i, "").split(/[/?#]/)[0].split("@").pop().split(":")[0];
+
+function renderQuick(d) {
+  const box = $("#quick-domain");
+  box.replaceChildren(realDomainNote(d.parts));
+  const typed = hostTyped(d.url);
+  if (/[A-Z]/.test(typed)) {
+    box.firstChild.append(` Capital letters don't change a web address: ${typed} is the same as ${typed.toLowerCase()}.`);
+  }
+  const top = [...d.reasons].sort((a, b) => (RANK[a.level] ?? 2) - (RANK[b.level] ?? 2)).slice(0, 3);
+  const list = top.length ? top : [{ level: "info", text: "No obvious warning signs in the link itself." }];
+  $("#quick-reasons").replaceChildren(...list.map((r) => {
+    const lvl = RANK[r.level] !== undefined ? r.level : "info";
+    return el("li", {}, el("span", { class: `lvl ${lvl}`, text: lvl === "high" ? "danger" : lvl === "medium" ? "caution" : "info" }),
+      el("span", { text: r.text }));
+  }));
+  $("#quick-actions").replaceChildren(...ACTIONS[d.verdict].slice(0, 2).map((t) => el("li", { text: t })));
+}
+
 /* =============================================================== verdict */
 function renderVerdict(d) {
   const v = VERDICT_STYLE[d.verdict];
@@ -437,7 +459,13 @@ function scrollSpy() {
 }
 
 /* ================================================================ DNS stage */
-let dnsWatch = null;
+let dnsWatch = null, dnsPending = null;
+function startDNS() {
+  if (!dnsPending) return;
+  const url = dnsPending;
+  dnsPending = null;
+  runDNS(url);
+}
 async function runDNS(url) {
   dnsWatch?.disconnect();
   $("#d-url").value = url;
@@ -481,16 +509,18 @@ async function analyse(url) {
     void $("#result").offsetWidth;                     // restart the entrance animation
     $("#result").classList.add("in");
     renderVerdict(d);
+    renderQuick(d);
     rail(d);
     renderFeatures(d);
     renderModels(d);
-    renderAggregation(d);
+    if (report.open) renderAggregation(d);    // drawn at its real width, so only when visible
     renderReport(d);
     scrollSpy();
     Recent.add(d);
     drawRecent();
     $("#verdict").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" });
-    runDNS(d.checked);
+    dnsPending = d.checked;                    // looked up only if the detailed report is opened
+    if (report.open) startDNS();
   } catch (err) {
     errorBox.textContent = err.message;
     input.setAttribute("aria-invalid", "true");
@@ -510,7 +540,7 @@ function drawRecent() {
     box.append(el("p", { class: "empty", text: "Links you analyse will appear here, so you can compare their scores." }));
     return;
   }
-  box.append(el("div", { class: "recent-row", style: { cursor: "default", paddingBottom: "2px" } },
+  box.append(el("div", { class: "recent-row recent-axis", "aria-hidden": "true", style: { cursor: "default", paddingBottom: "2px" } },
     el("span"),
     el("div", { style: { position: "relative", height: "16px" } },
       ...[0, THRESHOLD, 1].map((t) => el("span", {
@@ -520,7 +550,7 @@ function drawRecent() {
     el("span")));
   for (const r of list) {
     const v = VERDICT_STYLE[r.verdict];
-    const row = el("div", { class: "recent-row", role: "button", tabindex: 0, "aria-label": `Analyse ${r.url} again` },
+    const row = el("div", { class: "recent-row", role: "button", tabindex: 0 },
       el("span", { class: "u", text: r.url }),
       el("div", { class: "dot-track" },
         el("span", { class: "thr", style: { left: pct(THRESHOLD, 1) } }),
@@ -547,10 +577,22 @@ $("#recent-clear").addEventListener("click", () => { Recent.clear(); drawRecent(
 let resizeTimer;
 addEventListener("resize", () => {
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => current && renderAggregation(current), 150);
+  resizeTimer = setTimeout(() => current && report.open && renderAggregation(current), 150);
+});
+// The detailed report is closed by default; its chart is drawn when it opens.
+const report = $("#report");
+report.addEventListener("toggle", () => { if (report.open && current) { renderAggregation(current); startDNS(); } });
+$("#open-report").addEventListener("click", () => {
+  report.open = true;
+  report.scrollIntoView({ behavior: REDUCED ? "auto" : "smooth", block: "start" });
 });
 setupTabs();
 
 const preset = new URLSearchParams(location.search).get("url");
-if (preset) { input.value = preset; analyse(preset); }
+// A shared link (?url=...): show recent checks only once the result is in, so the result doesn't push them down.
+if (preset) {
+  input.value = preset;
+  $("#recent-card").hidden = true;
+  analyse(preset).finally(() => { $("#recent-card").hidden = false; });
+}
 drawRecent();

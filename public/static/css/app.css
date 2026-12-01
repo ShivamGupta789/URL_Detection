@@ -397,7 +397,7 @@ svg.dns .bubble text { fill: var(--text); font-size: 14px; font-family: var(--mo
   .verdict { flex-wrap: wrap; }
   .verdict-actions { margin-left: 0; }
   .recent-row { grid-template-columns: 1fr 70px; }
-  .recent-row .dot-track { display: none; }
+  .recent-row .dot-track, .recent-axis { display: none; }
   .card { padding: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -670,6 +670,26 @@ table.data tr.strong td { color: var(--text); font-weight: 600; }
   font-weight: 700; padding: 10px 16px; border-radius: 10px; text-decoration: none; }
 .skip-link:focus { top: 12px; outline: 2px solid var(--text); outline-offset: 2px; }
 main:focus { outline: none; }
+/* at least one screen tall, so the footer starts below the first screen and results never push it into view */
+main { min-height: 100svh; }
+
+/* checker: clean summary, then the detailed report (closed) */
+.quick { margin-top: 14px; }
+.quick .real-domain { margin-top: 0; }
+.quick-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 28px; margin-top: 14px; }
+.quick h2 { font-size: 1rem; margin: 0 0 4px; }
+.report-details { margin-top: 16px; }
+.report-details > summary { list-style: none; cursor: pointer; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px;
+  padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.report-details > summary::-webkit-details-marker { display: none; }
+.report-details > summary span { font-weight: 700; font-size: 1.05rem; }
+.report-details > summary span::before { content: "▸"; display: inline-block; margin-right: 8px; transition: transform 0.2s; }
+.report-details[open] > summary span::before { transform: rotate(90deg); }
+.report-details > summary small { color: var(--muted); }
+.report-details > summary:hover { background: var(--surface-2); }
+.report-details > summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+.report-details[open] > summary { margin-bottom: 16px; }
+@media (max-width: 640px) { .quick-grid { grid-template-columns: minmax(0, 1fr); } }
 
 /* error pages */
 .error-page { text-align: center; padding: 72px 0 48px; }

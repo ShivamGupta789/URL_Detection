@@ -487,3 +487,14 @@ def test_learn_headings_do_not_skip_levels(client):
     html = client.get("/learn").get_data(as_text=True)
     levels = [int(h) for h in re.findall(r"<h([1-6])", html)]
     assert all(b - a <= 1 for a, b in zip(levels, levels[1:]))
+
+
+def test_checker_shows_a_clean_summary_and_keeps_the_full_analysis_in_a_closed_report(client):
+    html = client.get("/").get_data(as_text=True)
+    summary, report = html.split('<details class="report-details" id="report">')
+    for part in ('id="verdict"', 'id="quick-reasons"', 'id="quick-actions"', 'id="quick-domain"'):
+        assert part in summary
+    report = report.split("</details>")[0]
+    for stage in ("st-dns", "st-features", "st-models", "st-agg", "st-report"):
+        assert f'id="{stage}"' in report
+    assert "<details class=\"report-details\" id=\"report\" open" not in html     # closed until asked for
