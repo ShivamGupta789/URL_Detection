@@ -1,13 +1,14 @@
 # PhishGuard: explainable phishing-link detection
 
 Paste a link and PhishGuard tells you whether it's **Safe**, worth a **Be careful**, or **Malicious**,
-and shows exactly why. Three machine-learning models read the link in different ways, their votes
-are combined, and every step is shown: a live DNS trace, what each model saw, how much each part of
-the link pushed the score, and how the final verdict was reached. The link itself is never opened.
+and why. Three machine-learning models read the link in different ways and their votes are combined.
+The answer comes first, in plain words: the real website behind the link, the main warning signs and
+what to do. One click opens the detailed report: what each model saw, how much each part of the link
+pushed the score, how the votes were combined, and a live DNS trace. The link itself is never opened.
 
 **Live demo: [phishguard-detect.vercel.app](https://phishguard-detect.vercel.app/)**
 
-![Analysing a fake PayPal link: verdict Malicious, with the six analysis stages](docs/screenshots/analysis-verdict.png)
+![Checking a fake PayPal link: verdict Malicious, the real website, why, and what to do; the detailed report is one click away](docs/screenshots/analysis-verdict.png)
 
 **On 168,774 test links from websites the models never saw while learning, PhishGuard catches about
 9 in 10 phishing links and wrongly flags about 2 in 100 safe ones (accuracy 95.1%, ROC-AUC 0.983).**
@@ -21,8 +22,9 @@ On a completely different public dataset it catches about 7 in 10 (accuracy 77.3
 - **Explanations that add up.** For Logistic Regression and LightGBM the per-feature contributions
   are exact (TF-IDF × coefficient, TreeSHAP) and the tests check that they reproduce each model's
   score. The CNN's are measured by hiding one character at a time, and labelled as approximate.
-- **A real DNS trace.** The server walks root → TLD → the domain's own nameservers for every link and
-  animates it. Every step is tagged *live* (observed) or *illustration* (what normally happens).
+- **A real DNS trace.** In the detailed report, the server walks root → TLD → the domain's own
+  nameservers and animates it. Every step is tagged *live* (observed) or *illustration* (what normally
+  happens). It only runs when someone opens the report.
 - **Evaluation you can defend.** Train / validation / test are split by domain, so no website is in
   two of them. Everything tuned (threshold, ensemble choice) uses validation only, against a rule
   fixed in advance. Results are also reported on an external dataset, with 95% intervals.
@@ -31,7 +33,7 @@ On a completely different public dataset it catches about 7 in 10 (accuracy 77.3
   reads its charts from the loaded models, and the 22 hand-picked test links run through the live app.
 - **Privacy and safety.** The link is never visited; logs keep only its domain; the dashboard stores
   timings, never links. Input is validated (length, schemes, invisible characters, look-alike
-  alphabets). 294 automated tests.
+  alphabets). 295 automated tests.
 - **Accessible on any screen.** Works with the keyboard alone (skip link, visible focus, arrow keys in
   tabs), with screen readers (every chart has a text equivalent; the verdict is announced once), and
   on phones down to 320 px. Text meets WCAG AA contrast, and nothing moves once a page has loaded.
@@ -40,14 +42,14 @@ On a completely different public dataset it catches about 7 in 10 (accuracy 77.3
 
 ## Screenshots
 
-| Each model's score, time and explanation | Live hop-by-hop DNS trace |
+| Detailed report: each model's score, time and explanation | Detailed report: live hop-by-hop DNS trace |
 |---|---|
 | ![Three models with their scores and an exact explanation of the Logistic Regression score](docs/screenshots/analysis-models.png) | ![Animated DNS lookup: root, .ru registry, NXDOMAIN](docs/screenshots/dns-trace.png) |
 | **Dashboard in plain words** | **Model insights** |
 | ![Dashboard: about 9 in 10 phishing links caught, out-of-100 pictures, why three models](docs/screenshots/dashboard.png) | ![Insights: accuracy tiles and model-by-model comparison](docs/screenshots/insights.png) |
 
 <details>
-<summary>How the three scores become one verdict</summary>
+<summary>Detailed report: how the three scores become one verdict</summary>
 
 ![Each model's score on one scale against the threshold, with the averaging formula](docs/screenshots/analysis-aggregation.png)
 </details>
@@ -71,8 +73,8 @@ flowchart LR
 
 1. **Input**: the link is validated and put in a standard form, so different spellings of the same
    address get the same score.
-2. **DNS**: the server traces how a browser would find the site. A working DNS record is *not* a sign
-   of safety; the page says so.
+2. **DNS** (when the detailed report is opened): the server traces how a browser would find the site.
+   A working DNS record is *not* a sign of safety; the page says so.
 3. **Features**: each model gets its own input: character chunks, 41 measured features, or the raw
    characters.
 4. **Models**: each runs on its own, with its real time and status.
@@ -80,7 +82,8 @@ flowchart LR
    on the validation set. Links on the 10,000 most visited domains are treated as safe (except shared
    platforms like github.io or sites.google.com), and a look-alike rule catches brand imitations such
    as `g00gle.com` or mixed Cyrillic/Latin letters.
-6. **Report**: verdict, warning signs, what to do, and the link's anatomy.
+6. **Report**: first the verdict, the real website, the main warning signs and what to do; the
+   detailed report adds every warning sign, the score gauge and the link's anatomy.
 
 ## Tech stack
 
@@ -90,7 +93,7 @@ flowchart LR
 | Machine learning | scikit-learn, LightGBM, PyTorch (training) → ONNX Runtime (serving), TreeSHAP |
 | Frontend | plain JavaScript and inline SVG (no framework), responsive, honours reduced motion |
 | Training | Google Colab, pandas; data: PhiUSIIL (UCI), Phishing Site URLs (Kaggle), Tranco top sites, Malicious URLs (Kaggle, external test only) |
-| Quality | pytest (280 tests), Docker |
+| Quality | pytest (295 tests), Docker |
 
 ## Results
 
@@ -151,8 +154,8 @@ unzip `phishing_models.zip` into `artifacts/`, copy `comparison.md` from `report
 
 | Page | What it shows |
 |---|---|
-| `/` Analyse a link | the analysis in six stages: input → DNS trace → what each model reads → each model's score, time and explanation → how the scores are combined → report (verdict, warning signs, what to do, link anatomy) |
-| `/dashboard` Dashboard | in plain words: phishing caught and safe links wrongly flagged (out of 100, on familiar and unfamiliar data), time per check, why three models beat one. *Technical details*: live timings per stage and model, ROC curves, confusion matrices, the ensemble comparison with 95% intervals, the allowlist's effect |
+| `/` Analyse a link | the verdict, the real website behind the link, the main warning signs and what to do. A *Detailed report* (closed until opened) has the full analysis: DNS trace → what each model reads → each model's score, time and explanation → how the scores are combined → every warning sign, the score gauge and the link's anatomy |
+| `/dashboard` Dashboard | in plain words: phishing caught and safe links wrongly flagged (out of 100, on familiar and unfamiliar data), time per check, why three models beat one. *Technical details*: live timings per stage and model, ROC curves, confusion matrices, the ensemble comparison with 95% intervals (chart and table) and how the choice was made, the allowlist's effect |
 | `/insights` Model insights | accuracy tiles, model-by-model comparison, what each step adds, data split, LightGBM feature importance read from the loaded model, the 22 hand-picked links run live |
 | `/learn` How links work | an interactive breakdown of a link's parts and the animated DNS lookup |
 
@@ -217,7 +220,7 @@ Other endpoints:
 
 ```bash
 pip install pytest
-python -m pytest -q          # 294 tests
+python -m pytest -q          # 295 tests
 ```
 
 They cover the models and their explanations (exactness), failure isolation, input validation,

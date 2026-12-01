@@ -637,6 +637,8 @@ table.data tr.strong td { color: var(--text); font-weight: 600; }
 .allow-stats b { display: block; font-size: 1.35rem; }
 .allow-stats span { color: var(--muted); font-size: 0.78rem; }
 #allowlist table.data { display: block; max-width: 100%; overflow-x: auto; }
+#strat-table tr.is-app td { color: var(--text); font-weight: 600; }
+#strat-table td small { color: var(--muted); font-weight: 400; }
 @media (max-width: 640px) {
   .vbar { grid-template-columns: 96px 1fr auto; }
   .allow-stats { grid-template-columns: 1fr; }

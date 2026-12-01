@@ -287,9 +287,27 @@ function drawStrategies() {
     el("span", {}, el("i", { class: "sw", style: { background: "var(--s1)" } }), "the app's setting"),
     el("span", {}, el("i", { class: "sw", style: { background: "var(--text)" } }), "other strategies"),
     el("span", {}, el("i", { style: { width: "16px", height: "2px", background: "var(--muted)" } }), "95% interval"));
-  const sel = EV.selection;
-  $("#strat-rule").textContent = `${sel.rule} Result: best on validation ${sel.val_best}; within the tie margin: `
-    + `${sel.tied_with_best.length} strategies; chosen: ${sel.recommended}, which is what the app already uses.`;
+  const sel = EV.selection, byKey = Object.fromEntries(EV.strategies.map((s) => [s.key, s]));
+  const named = (k) => `${byKey[k]?.label ?? k} (validation F1 ${f3(byKey[k]?.val?.f1)})`;
+  $("#strat-rule").textContent = `${sel.rule} Result: the highest validation F1 was ${named(sel.val_best)}. `
+    + `${sel.tied_with_best.length} strategies were within 0.002 of it and count as tied (marked in the table). `
+    + `The simplest of them is ${named(sel.recommended)}, threshold ${byKey[sel.recommended]?.threshold}, `
+    + "which is what the app uses.";
+  drawStrategyTable(rows);
+}
+
+// The same numbers as the chart, as a table: F1 with its 95% interval on validation, and F1 on the two test sets.
+function drawStrategyTable(rows) {
+  const ci = (m) => (m?.f1_ci ? `${f3(m.f1_ci[0])}–${f3(m.f1_ci[1])}` : "–");
+  const tied = new Set(EV.selection.tied_with_best);
+  $("#strat-table").replaceChildren(el("table", { class: "data" },
+    el("thead", {}, el("tr", {}, ...["Strategy", "Threshold", "Validation F1", "95% interval", "Internal test F1",
+      "External F1"].map((h) => el("th", { text: h })))),
+    el("tbody", {}, ...rows.map((r) => el("tr", { class: r.isApp ? "is-app" : "" },
+      el("td", {}, r.label, r.isApp ? el("small", { text: " (the app)" }) : tied.has(r.key) ? el("small", { text: " (tied)" }) : null),
+      el("td", { text: r.threshold != null ? String(r.threshold) : "–" }),
+      el("td", { text: f3(r.val?.f1) }), el("td", { text: ci(r.val) }),
+      el("td", { text: f3(r.test?.f1) }), el("td", { text: f3(r.external?.f1) }))))));
 }
 
 /* --------------------------------------------------------- allowlist */
@@ -303,7 +321,7 @@ function drawAllowlist() {
       el("h3", { class: "mini-title", text: k === "test" ? "Internal test" : "External dataset" }),
       el("div", { class: "allow-stats" },
         el("div", {}, el("b", { text: num(e.false_positives_removed) }), el("span", { text: "false alarms removed" })),
-        el("div", {}, el("b", { text: num(e.phishing_hidden) }), el("span", { text: "caught phishing links passed as safe" })),
+        el("div", {}, el("b", { text: num(e.phishing_hidden) }), el("span", { text: "phishing links the models caught, but the allowlist passed as safe" })),
         el("div", {}, el("b", { text: pct(o.allowlisted_share, 1) }), el("span", { text: "of links are on allowlisted domains" }))),
       el("table", { class: "data" },
         el("thead", {}, el("tr", {}, ...["", "F1", "Precision", "Recall", "False-positive rate"].map((h) => el("th", { text: h })))),
