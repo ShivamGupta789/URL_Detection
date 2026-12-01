@@ -27,7 +27,7 @@ let selectedModel = null;
 /* ================================================================ helpers */
 function methodTag(method) {
   const exact = method === "exact";
-  return el("span", { class: `method-tag ${exact ? "exact" : "approx"}`, text: exact ? "exact" : "approximate",
+  return el("span", { class: `method-tag ${exact ? "exact" : "approx"}`, text: exact ? "Exact" : "Approximate",
     title: exact ? "Computed exactly from the model: the parts add up to its score."
       : "Measured by re-running the model; the parts don't add up to its score." });
 }
@@ -385,7 +385,7 @@ function renderReport(d) {
   const list = d.reasons.length ? d.reasons : [{ level: "info", text: "No obvious warning signs in the link itself." }];
   for (const r of list) {
     const lvl = { high: "high", medium: "medium", info: "info" }[r.level] || "info";
-    reasons.append(el("li", {}, el("span", { class: `lvl ${lvl}`, text: lvl === "high" ? "danger" : lvl === "medium" ? "caution" : "info" }),
+    reasons.append(el("li", {}, el("span", { class: `lvl ${lvl}`, text: lvl === "high" ? "Danger" : lvl === "medium" ? "Caution" : "Info" }),
       el("span", { text: r.text })));
   }
   $("#actions").replaceChildren(...ACTIONS[d.verdict].map((t) => el("li", { text: t })));
@@ -407,7 +407,7 @@ function renderQuick(d) {
   const list = top.length ? top : [{ level: "info", text: "No obvious warning signs in the link itself." }];
   $("#quick-reasons").replaceChildren(...list.map((r) => {
     const lvl = RANK[r.level] !== undefined ? r.level : "info";
-    return el("li", {}, el("span", { class: `lvl ${lvl}`, text: lvl === "high" ? "danger" : lvl === "medium" ? "caution" : "info" }),
+    return el("li", {}, el("span", { class: `lvl ${lvl}`, text: lvl === "high" ? "Danger" : lvl === "medium" ? "Caution" : "Info" }),
       el("span", { text: r.text }));
   }));
   $("#quick-actions").replaceChildren(...ACTIONS[d.verdict].slice(0, 2).map((t) => el("li", { text: t })));

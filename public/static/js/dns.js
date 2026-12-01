@@ -207,7 +207,7 @@ const b = (t) => el("b", { text: t });
 function renderStepList() {
   const list = $("#d-steps");
   list.replaceChildren(...dns.steps.map((s) => el("li", {},
-    el("span", {}, el("span", { class: `src-tag ${s.src}`, text: s.src === "live" ? "live" : "illustration",
+    el("span", {}, el("span", { class: `src-tag ${s.src}`, text: s.src === "live" ? "Live" : "Illustration",
       title: s.src === "live" ? "Real data: this server observed this step for your link."
         : "Illustration of what normally happens. Not observed for your link." }), ...s.text))));
 }

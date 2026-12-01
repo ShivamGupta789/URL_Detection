@@ -4,7 +4,7 @@
 {% block content %}
 <!-- ============================================================ 1 input -->
 <section class="hero" id="st-input">
-  <h1>Is this link <span>safe</span>?</h1>
+  <h1>Is this link safe?</h1>
   <p>Paste any link to find out if it's safe, and why. The full analysis is one click away.</p>
   <form class="url-form" id="form" autocomplete="off" novalidate>
     <input class="input" id="url" type="text" inputmode="url" spellcheck="false" maxlength="2048"
@@ -59,8 +59,8 @@
     <header class="stage-head">
       <span class="stage-no">2</span>
       <div><h2>DNS resolution</h2>
-        <p class="sub">How a browser would find this link's server. Steps marked <span class="src-tag live">live</span>
-          were observed by this server for your link; <span class="src-tag illus">illustration</span> steps show what
+        <p class="sub">How a browser would find this link's server. Steps marked <span class="src-tag live">Live</span>
+          were observed by this server for your link; <span class="src-tag illus">Illustration</span> steps show what
           normally happens. A domain that resolves is <b>not</b> a sign that it's legitimate.</p></div>
     </header>
     {% with standalone = False %}{% include "_dns_stage.html" %}{% endwith %}
