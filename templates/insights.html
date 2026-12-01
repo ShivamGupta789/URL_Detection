@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Model insights{% endblock %}
+{% block description %}How PhishGuard's three models were trained and tested: accuracy on unseen websites, a live sanity check and what the models pay attention to.{% endblock %}
 {% block content %}
 {% set it = info.metrics.internal_test %}{% set ex = info.metrics.external_test %}
 {% set itm = info.metrics_models_only.internal_test %}{% set exm = info.metrics_models_only.external_test %}

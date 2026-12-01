@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Dashboard{% endblock %}
+{% block description %}How well PhishGuard works, in plain numbers: phishing links caught and safe links wrongly flagged on links it had never seen, plus live timings.{% endblock %}
 {% block content %}
 <section class="hero" style="padding-bottom:0">
   <h1>How <span>well</span> does it work?</h1>
@@ -7,32 +8,99 @@
 </section>
 
 <!-- ============================================================ simple view -->
-<p class="live-line" aria-live="polite">
+{# Not aria-live: it refreshes every 5 seconds and would be read out each time. The three parts are
+   rendered with placeholders so the line already has its final size before the numbers arrive. #}
+<p class="live-line">
   <span class="live-dot" id="live-status">connecting…</span>
-  <span id="live-summary"></span>
+  <span><b id="live-checked">–</b> links checked since the server started</span>
+  <span>a check takes about <b id="live-typical">–</b> ms</span>
+  <span><b id="live-working">–</b> of {{ info.models | length }} models working</span>
 </p>
 
 {% if evaluation %}
-<div class="grid grid-3 answers" id="answers" style="margin-top:14px"></div>
+{# The plain-language view is rendered here, on the server, for both test sets, so nothing on the
+   page moves once it has loaded and it reads the same without JavaScript. The buttons only switch
+   which set is shown. Every number comes from reports/evaluation.json ("app" = models + allowlist). #}
+{% set S = evaluation.splits %}
+{% set A = S.test.models | selectattr("name", "equalto", "app") | first %}
+{% set X = S.external.models | selectattr("name", "equalto", "app") | first %}
+{% macro in_n(r, n) %}{{ (r * n) | round | int }} in {{ n }}{% endmacro %}
+{% macro pct1(v) %}{{ "%.1f" | format(v * 100) }}%{% endmacro %}
+<div class="grid grid-3 answers" id="answers" style="margin-top:14px">
+  <div class="card tile answer"><div class="k">Phishing links caught</div>
+    <div class="v">about {{ in_n(A.metrics.recall, 10) }}</div>
+    <div class="d">On a completely different dataset: about {{ in_n(X.metrics.recall, 10) }}.</div></div>
+  <div class="card tile answer"><div class="k">Safe links wrongly flagged</div>
+    <div class="v">about {{ in_n(A.metrics.fpr, 100) }}</div>
+    <div class="d">On a completely different dataset: about {{ in_n(X.metrics.fpr, 100) }}.</div></div>
+  <div class="card tile answer"><div class="k">Time to check a link</div>
+    <div class="v" id="answer-speed">–</div>
+    <div class="d">typical time on this server</div></div>
+</div>
+
+{% macro waffle(title, parts) %}
+<div class="hundred">
+  <h3 class="mini-title">{{ title }}</h3>
+  <div class="waffle" role="img" aria-label="{{ title }}: {% for n, label, cls in parts %}{{ n }} {{ label }}{{ ', ' if not loop.last }}{% endfor %}">
+    {%- for n, label, cls in parts %}{% for _ in range(n) %}<i class="{{ cls }}"></i>{% endfor %}{% endfor -%}
+  </div>
+  <ul class="waffle-key">
+    {% for n, label, cls in parts %}<li><i class="sw {{ cls }}"></i><b>{{ n }}</b> {{ label }}</li>{% endfor %}
+  </ul>
+</div>
+{% endmacro %}
 
 <section class="card" style="margin-top:16px" aria-labelledby="hundred-title">
   <div class="chart-head">
-    <div>
-      <h2 id="hundred-title">Out of 100 links</h2>
-      <p class="sub" style="margin:0" id="hundred-sub"></p>
-    </div>
+    <h2 id="hundred-title">Out of 100 links</h2>
     <div class="seg" id="split" role="group" aria-label="Which links">
       <button type="button" data-split="test" aria-pressed="true">Websites like the training data</button>
       <button type="button" data-split="external" aria-pressed="false">A completely different dataset</button>
     </div>
   </div>
-  <div class="grid grid-2" id="hundred"></div>
+  {% for key in ("test", "external") %}
+  {% set s = S[key] %}{% set m = (s.models | selectattr("name", "equalto", "app") | first).metrics %}
+  {% set caught = (m.recall * 100) | round | int %}{% set flagged = (m.fpr * 100) | round | int %}
+  <div data-simple="{{ key }}" {% if key != "test" %}hidden{% endif %}>
+    <p class="sub">{% if key == "test" %}Based on {{ "{:,}".format(s.rows) }} test links from websites the models never
+      saw while learning.{% else %}Based on {{ "{:,}".format(s.rows) }} links collected by other people for a different
+      project. This is harder: many look unlike anything the models learned from.{% endif %}</p>
+    <div class="grid grid-2">
+      {{ waffle("100 phishing links", [(caught, "caught", "c-good"), (100 - caught, "missed (shown as safe)", "c-crit")]) }}
+      {{ waffle("100 safe links", [(100 - flagged, "correctly passed", "c-good"), (flagged, "wrongly flagged as phishing", "c-warn")]) }}
+    </div>
+  </div>
+  {% endfor %}
 </section>
 
+{% set PLAIN = {
+  "logreg_char": ("Logistic Regression", "reads short letter patterns in the link"),
+  "lightgbm": ("LightGBM", "checks " ~ info.n_features ~ " clues: length, brand names, risky endings, …"),
+  "random_forest": ("Random Forest", "checks the same " ~ info.n_features ~ " clues"),
+  "char_cnn": ("Character CNN", "a neural network that reads the link character by character"),
+  "app": ("PhishGuard", "all " ~ (info.models | length) ~ " together, plus the list of popular sites"),
+} %}
 <section class="card" style="margin-top:16px" aria-labelledby="combo-title">
-  <h2 id="combo-title">Why three models instead of one?</h2>
-  <p class="sub" id="combo-sub"></p>
-  <div id="combo"></div>
+  <h2 id="combo-title">Why {{ info.models | length }} models instead of one?</h2>
+  {% for key in ("test", "external") %}
+  {% set rows = S[key].models | selectattr("name", "in", PLAIN) | list %}
+  {% set best = rows | selectattr("kind", "equalto", "model") | sort(attribute="metrics.accuracy") | last %}
+  {% set app = rows | selectattr("name", "equalto", "app") | first %}
+  <div data-simple="{{ key }}" {% if key != "test" %}hidden{% endif %}>
+    <p class="sub">{% if app.metrics.accuracy > best.metrics.accuracy %}Each model looks at a link in its own way, so
+      they make different mistakes. Together they're right {{ pct1(app.metrics.accuracy) }} of the time, more than the
+      best single model ({{ pct1(best.metrics.accuracy) }}).{% else %}Together they're right
+      {{ pct1(app.metrics.accuracy) }} of the time; the best single model {{ pct1(best.metrics.accuracy) }}.{% endif %}</p>
+    {% for r in rows %}
+    <div class="combo-row{{ ' app' if r.name == 'app' }}">
+      <div class="combo-name"><b>{{ PLAIN[r.name][0] }}</b><small>{{ PLAIN[r.name][1] }}</small></div>
+      <div class="combo-track"><i style="width:{{ '%.2f' | format(r.metrics.accuracy * 100) }}%"></i></div>
+      <div class="combo-val">{{ pct1(r.metrics.accuracy) }}</div>
+    </div>
+    {% endfor %}
+    <p class="note">Share of links each one gets right.</p>
+  </div>
+  {% endfor %}
 </section>
 {% endif %}
 

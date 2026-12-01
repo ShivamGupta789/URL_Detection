@@ -14,7 +14,7 @@ async function breakDown(url) {
     for (const p of parts.filter((x) => x.type !== "sep")) {
       const info = PART_INFO[p.type];
       cards.append(el("div", { class: `part-card c-${p.type}` },
-        el("h4", { text: info.name }),
+        el("h3", { text: info.name }),
         el("code", { text: p.text }),
         el("p", { class: info.warn ? "warn-text" : "", text: info.text })));
     }
@@ -35,7 +35,7 @@ async function breakDown(url) {
               v, hidden ? el("span", { class: "lvl medium", style: { marginLeft: "8px" }, text: "another link" }) : null)));
         }
         table.append(body);
-        box.append(el("h4", { style: { margin: "20px 0 0" }, text: "Query parameters" }), table);
+        box.append(el("h3", { style: { margin: "20px 0 0", fontSize: "1rem" }, text: "Query parameters" }), table);
       }
     }
   } catch (err) {

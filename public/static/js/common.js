@@ -169,9 +169,10 @@ const Recent = {
 };
 
 const VERDICT_STYLE = {
-  safe: { label: "Safe", color: "var(--good)" },
-  suspicious: { label: "Be careful", color: "var(--warn)" },
-  phishing: { label: "Malicious", color: "var(--crit)" },
+  // color: for marks (bars, dots, rings); ink: for text, readable on every surface
+  safe: { label: "Safe", color: "var(--good)", ink: "var(--good-text)" },
+  suspicious: { label: "Be careful", color: "var(--warn)", ink: "var(--warn)" },
+  phishing: { label: "Malicious", color: "var(--crit)", ink: "var(--crit-text)" },
 };
 
 function verdictIcon(verdict, size = 26) {

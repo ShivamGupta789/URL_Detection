@@ -108,6 +108,22 @@ def create_app(detector: PhishingDetector | None = None) -> Flask:
     def error(message, code, status):
         return jsonify(error=message, code=code), status
 
+    def wants_page():
+        """A browser asking for a page gets an HTML error page; API clients keep getting JSON."""
+        api = request.path.startswith(("/api/", "/predict", "/health"))
+        return not api and request.accept_mimetypes.best_match(["application/json", "text/html"]) == "text/html"
+
+    def error_page(title, message, status):
+        return render_template("error.html", page=None, info=detector.info(), title=title, message=message,
+                               status=status), status
+
+    @app.context_processor
+    def site_url():
+        # The public address of this site, for link previews (Open Graph needs absolute URLs).
+        # Behind Vercel's proxy Flask sees http; the forwarded header says what the visitor used.
+        scheme = request.headers.get("X-Forwarded-Proto", request.scheme).split(",")[0].strip()
+        return {"site_url": f"{scheme if scheme in ('http', 'https') else 'https'}://{request.host}"}
+
     @app.before_request
     def start_timer():
         g.start = time.perf_counter()
@@ -240,12 +256,18 @@ def create_app(detector: PhishingDetector | None = None) -> Flask:
 
     @app.errorhandler(HTTPException)
     def http_error(e):
+        if e.code == 404 and wants_page():
+            return error_page("Page not found", "There's no page at this address. It may have moved, or the "
+                              "address may have a typo.", 404)
         codes = {400: "bad_request", 404: "not_found", 405: "method_not_allowed"}
         return error(e.description, codes.get(e.code, "http_error"), e.code)
 
     @app.errorhandler(Exception)
     def server_error(e):
         log.exception("unhandled error on %s", request.path)
+        if wants_page():
+            return error_page("Something went wrong", "The server ran into a problem showing this page. "
+                              "Please try again in a moment.", 500)
         return error("Something went wrong. Please try again.", "server_error", 500)
 
     return app

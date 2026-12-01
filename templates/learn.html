@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% block title %}How links work{% endblock %}
+{% block description %}The parts of a web address, how DNS turns a name into an address, and how to spot a fake link yourself.{% endblock %}
 {% block content %}
 <section class="hero" style="padding-bottom:0">
   <h1>How a link <span>really</span> works</h1>
@@ -45,13 +46,13 @@
 <h2 class="section-title">3. Read a link like a pro</h2>
 <p class="section-lead">Four habits that catch most phishing links before you click.</p>
 <div class="tips">
-  <div class="tip"><h4>Find the real domain</h4><p>Look at the two words just before the first <code>/</code>, e.g.
+  <div class="tip"><h3>Find the real domain</h3><p>Look at the two words just before the first <code>/</code>, e.g.
     <code>verify-account.xyz</code> in <code>paypal.com.verify-account.xyz/login</code>. That's who owns the page.</p></div>
-  <div class="tip"><h4>Spot look-alikes</h4><p><code>g00gle</code>, <code>paypa1</code>, <code>rnicrosoft</code> or a
+  <div class="tip"><h3>Spot look-alikes</h3><p><code>g00gle</code>, <code>paypa1</code>, <code>rnicrosoft</code> or a
     Cyrillic <code>а</code>: one swapped character is enough for a different website.</p></div>
-  <div class="tip"><h4>Distrust the extras</h4><p>An <code>@</code> before the domain, a raw IP address, a strange port or
+  <div class="tip"><h3>Distrust the extras</h3><p>An <code>@</code> before the domain, a raw IP address, a strange port or
     a link shortener are rare on real sites and common in attacks.</p></div>
-  <div class="tip"><h4>The padlock isn't proof</h4><p><code>https</code> only means the connection is encrypted. Most
+  <div class="tip"><h3>The padlock isn't proof</h3><p><code>https</code> only means the connection is encrypted. Most
     phishing sites have a valid certificate too.</p></div>
 </div>
 {% endblock %}

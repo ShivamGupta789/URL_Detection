@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block description %}{{ message }}{% endblock %}
+{% block content %}
+<section class="hero error-page">
+  <p class="error-code" aria-hidden="true">{{ status }}</p>
+  <h1>{{ title }}</h1>
+  <p>{{ message }}</p>
+  <p class="error-actions">
+    <a class="btn" href="{{ url_for('index') }}">Check a link</a>
+    <a class="btn ghost" href="{{ url_for('learn') }}">How links work</a>
+  </p>
+</section>
+{% endblock %}

@@ -9,7 +9,7 @@
   --line-strong: rgba(255, 255, 255, 0.16);
   --text: #e9efec;
   --muted: #9aa7a1;
-  --faint: #6c7873;
+  --faint: #8a9691;          /* >= 4.5:1 on --bg and every --surface */
   --brand: #3ddc84;
   --brand-ink: #062611;
 
@@ -342,12 +342,12 @@ table.data th { color: var(--muted); font-weight: 600; }
 /* ---------------------------------------------------------------- learn */
 .part-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin-top: 18px; }
 .part-card { background: var(--surface-2); border-radius: 10px; padding: 12px 14px; border-top: 3px solid currentColor; }
-.part-card h4 { margin: 0 0 2px; font-size: 0.92rem; }
+.part-card h3 { margin: 0 0 2px; font-size: 0.92rem; }
 .part-card code { font-family: var(--mono); font-size: 0.82rem; word-break: break-all; }
 .part-card p { margin: 6px 0 0; color: var(--muted); font-size: 0.84rem; }
 .part-card p.warn-text { color: var(--crit-text); }
 .part-card > * { color: var(--text); }
-.part-card h4 { color: inherit; }
+.part-card h3 { color: inherit; }
 
 .dns-stage { position: relative; }
 svg.dns { width: 100%; height: auto; display: block; }
@@ -379,13 +379,13 @@ svg.dns .bubble text { fill: var(--text); font-size: 14px; font-family: var(--mo
 .dns-answer code { font-family: var(--mono); color: var(--s2); }
 .tips { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
 .tip { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
-.tip h4 { margin: 0 0 6px; }
+.tip h3 { margin: 0 0 6px; font-size: 1rem; }
 .tip p { margin: 0; color: var(--muted); font-size: 0.88rem; }
 .tip code { font-family: var(--mono); font-size: 0.82rem; color: var(--text); }
 
 /* ---------------------------------------------------------------- responsive */
 @media (max-width: 860px) {
-  .grid-2 { grid-template-columns: 1fr; }
+  .grid-2 { grid-template-columns: minmax(0, 1fr); }
   .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 560px) {
@@ -560,7 +560,7 @@ table.data.trace td:nth-child(3) { white-space: nowrap; }
 .caveats b { color: var(--text); font-weight: 600; }
 
 @media (max-width: 860px) {
-  .stage-rail { grid-template-columns: repeat(6, minmax(52px, 1fr)); }
+  .stage-rail { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .stage-rail a { flex-direction: column; gap: 3px; padding: 6px 2px; text-align: center; }
   .stage-rail a span { align-items: center; font-size: 0.74rem; }
   .stage-rail a small { display: none; }
@@ -586,6 +586,8 @@ table.data.trace td:nth-child(2) { white-space: nowrap; }
   .stage-rail .abbr { display: inline; }
 }
 @media (max-width: 440px) {
+  .stage-rail { gap: 2px; padding: 4px; }
+  .stage-rail a { padding: 6px 0; }
   .nav-links { gap: 0; }
   .nav-links a { white-space: nowrap; padding: 6px 7px; font-size: 0.8rem; }
 }
@@ -634,6 +636,7 @@ table.data tr.strong td { color: var(--text); font-weight: 600; }
 .allow-stats div { background: var(--surface-2); border-radius: 10px; padding: 10px; }
 .allow-stats b { display: block; font-size: 1.35rem; }
 .allow-stats span { color: var(--muted); font-size: 0.78rem; }
+#allowlist table.data { display: block; max-width: 100%; overflow-x: auto; }
 @media (max-width: 640px) {
   .vbar { grid-template-columns: 96px 1fr auto; }
   .allow-stats { grid-template-columns: 1fr; }
@@ -650,11 +653,31 @@ table.data tr.strong td { color: var(--text); font-weight: 600; }
 .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .live-line { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px 12px;
   margin: 18px 0 0; color: var(--muted); font-size: 0.9rem; text-align: center; }
+.live-line b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+.live-line > span + span::before { content: "·"; margin-right: 12px; color: var(--faint); }
+/* one line only when it surely fits, so it never re-wraps when the numbers arrive */
+@media (max-width: 900px) {
+  .live-line { flex-direction: column; gap: 2px; }
+  .live-line > span + span::before { content: none; }
+}
 .answer .v { font-size: 1.8rem; }
 .answer .d { font-size: 0.84rem; }
 .hundred { background: var(--surface-2); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
 .waffle { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; max-width: 420px; }
 .waffle i { aspect-ratio: 1; border-radius: 3px; }
+/* keyboard users can jump past the menu; hidden until it gets focus */
+.skip-link { position: absolute; left: 12px; top: -60px; z-index: 100; background: var(--brand); color: var(--brand-ink);
+  font-weight: 700; padding: 10px 16px; border-radius: 10px; text-decoration: none; }
+.skip-link:focus { top: 12px; outline: 2px solid var(--text); outline-offset: 2px; }
+main:focus { outline: none; }
+
+/* error pages */
+.error-page { text-align: center; padding: 72px 0 48px; }
+.hero .error-code { font-family: var(--mono); font-size: 3.4rem; font-weight: 700; color: var(--brand); margin: 0; }
+.hero .error-actions { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-top: 22px; }
+.c-good { background: var(--good); }
+.c-crit { background: var(--crit); }
+.c-warn { background: var(--warn); }
 .waffle-key { list-style: none; padding: 0; margin: 12px 0 0; font-size: 0.9rem; color: var(--muted); }
 .waffle-key li { display: flex; align-items: center; gap: 8px; padding: 2px 0; }
 .waffle-key b { color: var(--text); min-width: 2ch; text-align: right; }
@@ -674,7 +697,7 @@ details.tech > summary span::before { content: "▸ "; color: var(--muted); }
 details.tech[open] > summary span::before { content: "▾ "; }
 details.tech > summary small { color: var(--muted); }
 .tech-block { border-top: 1px solid var(--line); margin-top: 20px; padding-top: 20px; }
-@media (max-width: 860px) { .grid-3 { grid-template-columns: 1fr; } }
+@media (max-width: 860px) { .grid-3 { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 640px) {
   .combo-row { grid-template-columns: 1fr 52px; }
   .combo-track { grid-column: 1 / -1; grid-row: 2; }

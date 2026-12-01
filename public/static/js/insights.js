@@ -185,7 +185,7 @@ function drawSanity() {
     body.append(el("tr", {},
       el("td", { class: "wrap" }, el("code", { text: r.url })),
       el("td", { text: r.expected }),
-      el("td", {}, el("span", { style: { color: v.color, fontWeight: 600 }, text: v.label }),
+      el("td", {}, el("span", { style: { color: v.ink, fontWeight: 600 }, text: v.label }),
         el("small", { text: `score ${pct(r.score, 0)}${why ? `, ${why}` : ""}` })),
       el("td", { text: r.correct ? "✓" : "✗ wrong", "aria-label": r.correct ? "correct" : "wrong" })));
   }

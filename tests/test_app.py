@@ -438,3 +438,52 @@ def test_static_files_come_from_public():
 def test_module_level_app_for_gunicorn_and_vercel():
     import main
     assert main.app.name == "main" and "/api/analyze" in {r.rule for r in main.app.url_map.iter_rules()}
+
+
+# ---------------------------------------------------------------- phase 7: accessibility and polish
+def test_dashboard_simple_view_is_rendered_by_the_server_from_the_evaluation(client):
+    """The plain-language numbers are in the HTML itself (no layout jump, works without JavaScript)."""
+    import json
+    import re
+    ev = json.loads((ROOT / "reports" / "evaluation.json").read_text())
+    html = client.get("/dashboard").get_data(as_text=True)
+    app = {k: next(m for m in ev["splits"][k]["models"] if m["name"] == "app")["metrics"] for k in ("test", "external")}
+    assert f"about {round(app['test']['recall'] * 10)} in 10" in html
+    assert f"about {round(app['test']['fpr'] * 100)} in 100" in html
+    for k in ("test", "external"):
+        caught = round(app[k]["recall"] * 100)
+        assert f"100 phishing links: {caught} caught, {100 - caught} missed" in html
+        assert f"{app[k]['accuracy'] * 100:.1f}%" in html
+    # one block per test set for each of the two cards; only the first set is visible at first
+    assert len(re.findall(r'data-simple="test"\s*>', html)) == 2
+    assert len(re.findall(r'data-simple="external"\s+hidden', html)) == 2
+
+
+def test_live_line_is_not_announced_every_refresh(client):
+    html = client.get("/dashboard").get_data(as_text=True)
+    line = html.split('class="live-line"')[1].split("</p>")[0]
+    assert "aria-live" not in html.split('class="live-line"')[0][-40:] and "aria-live" not in line
+
+
+def test_every_page_has_a_description_link_preview_and_skip_link(client):
+    for path in ("/", "/insights", "/dashboard", "/learn"):
+        html = client.get(path, headers={"X-Forwarded-Proto": "https"}).get_data(as_text=True)
+        assert '<meta name="description" content="' in html
+        assert 'property="og:image" content="https://localhost/static/img/og.png"' in html
+        assert '<a class="skip-link" href="#main">' in html and '<main id="main"' in html
+    for name in ("og.png", "icon-180.png"):
+        assert client.get(f"/static/img/{name}").status_code == 200
+
+
+def test_unknown_page_gets_an_html_404_and_api_clients_keep_json(client):
+    page = client.get("/no-such-page", headers={"Accept": "text/html,application/xhtml+xml,*/*;q=0.8"})
+    assert page.status_code == 404 and page.mimetype == "text/html" and b"Page not found" in page.data
+    for r in (client.get("/no-such-page"), client.get("/api/nope", headers={"Accept": "text/html"})):
+        assert r.status_code == 404 and r.get_json()["code"] == "not_found"
+
+
+def test_learn_headings_do_not_skip_levels(client):
+    import re
+    html = client.get("/learn").get_data(as_text=True)
+    levels = [int(h) for h in re.findall(r"<h([1-6])", html)]
+    assert all(b - a <= 1 for a, b in zip(levels, levels[1:]))
