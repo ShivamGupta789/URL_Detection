@@ -5,6 +5,8 @@ and shows exactly why. Three machine-learning models read the link in different 
 are combined, and every step is shown: a live DNS trace, what each model saw, how much each part of
 the link pushed the score, and how the final verdict was reached. The link itself is never opened.
 
+**Live demo: [phishguard-detect.vercel.app](https://phishguard-detect.vercel.app/)**
+
 ![Analysing a fake PayPal link: verdict Malicious, with the six analysis stages](docs/screenshots/analysis-verdict.png)
 
 **On 168,774 test links from websites the models never saw while learning, PhishGuard catches about
