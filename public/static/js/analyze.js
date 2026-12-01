@@ -566,7 +566,6 @@ function drawRecent() {
 
 /* ================================================================= events */
 form.addEventListener("submit", (e) => { e.preventDefault(); analyse(input.value); });
-$$("#examples .chip").forEach((c) => c.addEventListener("click", () => { input.value = c.dataset.url; analyse(c.dataset.url); }));
 $("#again").addEventListener("click", () => {
   $("#result").hidden = true;
   input.value = "";
