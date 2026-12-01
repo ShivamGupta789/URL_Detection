@@ -31,7 +31,12 @@ On a completely different public dataset it catches about 7 in 10 (accuracy 77.3
   reads its charts from the loaded models, and the 22 hand-picked test links run through the live app.
 - **Privacy and safety.** The link is never visited; logs keep only its domain; the dashboard stores
   timings, never links. Input is validated (length, schemes, invisible characters, look-alike
-  alphabets). 280 automated tests.
+  alphabets). 294 automated tests.
+- **Accessible on any screen.** Works with the keyboard alone (skip link, visible focus, arrow keys in
+  tabs), with screen readers (every chart has a text equivalent; the verdict is announced once), and
+  on phones down to 320 px. Text meets WCAG AA contrast, and nothing moves once a page has loaded.
+  Lighthouse on the live site (1 Dec 2026, phone and desktop): 100 for accessibility, best practices and
+  SEO on every page; performance 98–100.
 
 ## Screenshots
 
@@ -212,7 +217,7 @@ Other endpoints:
 
 ```bash
 pip install pytest
-python -m pytest -q          # 280 tests
+python -m pytest -q          # 294 tests
 ```
 
 They cover the models and their explanations (exactness), failure isolation, input validation,
@@ -245,3 +250,8 @@ training/             data preparation, training, export and evaluation scripts 
 docs/screenshots/     images for this README
 tests/                pytest tests
 ```
+
+## Licence
+
+MIT, see [LICENSE](LICENSE). `vendor/linux-x86_64/libgomp.so.1` is GCC's OpenMP runtime, under
+GPL-3.0 with the GCC Runtime Library Exception (see `vendor/README.md`).
